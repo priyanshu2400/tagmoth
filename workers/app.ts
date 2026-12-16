@@ -1,0 +1,138 @@
+import { lifetimes, maxBytes, type Lifetime } from '../src/limits'
+import { assets, htmlResponse, reply, type Env } from './common'
+
+function json(data: unknown, status = 200) {
+  return Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
+}
+
+function hex(bytes: Uint8Array) {
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+async function digest(input: string) {
+  const bytes = new TextEncoder().encode(input)
+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
+}
+
+async function allowWrite(request: Request, db: D1Database) {
+  const window = Math.floor(Date.now() / 600000)
+  const bucket = await digest(window + ':' + (request.headers.get('CF-Connecting-IP') ?? 'local'))
+  const row = await db.prepare(`INSERT INTO publish_limits VALUES (?, ?, 1)
+    ON CONFLICT(bucket) DO UPDATE SET attempts = attempts + 1 WHERE attempts < 20
+    RETURNING attempts`).bind(bucket, (window + 1) * 600).first()
+  return Boolean(row)
+}
+
+async function readHtml(request: Request) {
+  if (request.headers.get('Content-Type')?.split(';')[0] !== 'text/html' || !request.body) {
+    return reply('Send a single HTML document.', 415)
+  }
+  const reader = request.body.getReader()
+  const data = new Uint8Array(maxBytes)
+  let length = 0
+  while (true) {
+    const { value, done } = await reader.read()
+    if (done) break
+    if (length + value.length > maxBytes) {
+      await reader.cancel()
+      return reply('Keep the HTML under 128 KiB.', 413)
+    }
+    data.set(value, length)
+    length += value.length
+  }
+  try {
+    const html = new TextDecoder('utf-8', { fatal: true }).decode(data.subarray(0, length))
+    return html.trim() ? html : reply('Add some HTML before publishing.', 400)
+  } catch {
+    return reply('Choose a UTF-8 document.', 400)
+  }
+}
+
+async function create(request: Request, env: Env) {
+  const ttl = new URL(request.url).searchParams.get('ttl') ?? '24h'
+  if (!Object.hasOwn(lifetimes, ttl)) return reply('Choose an available expiry.', 400)
+  const html = await readHtml(request)
+  if (html instanceof Response) return html
+  if (!await allowWrite(request, env.DB)) return reply('Upload limit reached. Try again in ten minutes.', 429)
+
+  const id = hex(crypto.getRandomValues(new Uint8Array(16)))
+  const token = hex(crypto.getRandomValues(new Uint8Array(32)))
+  const expires = Math.floor(Date.now() / 1000) + lifetimes[ttl as Lifetime]
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO pages(id, owner_hash, expires) VALUES (?, ?, ?)')
+      .bind(id, await digest(token), expires),
+    env.DB.prepare('INSERT INTO revisions(page, version, html) VALUES (?, 1, ?)').bind(id, html),
+  ])
+  return json({ id, token, expires, url: env.VIEWER_ORIGIN + '/p/' + id }, 201)
+}
+
+async function manage(request: Request, env: Env, id: string) {
+  const token = request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
+  if (!token) return reply('A private key is required.', 401)
+  const db = env.DB
+  const hash = await digest(token)
+  const page = await db.prepare(`SELECT active, generation, expires FROM pages
+    WHERE id = ? AND owner_hash = ? AND expires > unixepoch()`)
+    .bind(id, hash).first<{ active: number; generation: number; expires: number }>()
+  if (!page) return reply('Check the private key. This link may have expired or been deleted.', 404)
+
+  if (request.method === 'GET') {
+    const { results } = await db.prepare(`SELECT version, created, html FROM revisions
+      WHERE page = ? ORDER BY version DESC`).bind(id).all()
+    return json({ ...page, revisions: results })
+  }
+  if (request.method === 'DELETE') {
+    await db.prepare('DELETE FROM pages WHERE id = ? AND owner_hash = ?').bind(id, hash).run()
+    return new Response(null, { status: 204 })
+  }
+
+  const stale = () => reply('This page changed. Reopen it with your private key before editing.', 409)
+  if (request.headers.get('If-Match') !== String(page.generation)) return stale()
+  if (request.method === 'PUT') {
+    const html = await readHtml(request)
+    if (html instanceof Response) return html
+    if (!await allowWrite(request, db)) return reply('Upload limit reached. Try again in ten minutes.', 429)
+    const inserted = await db.prepare(`INSERT INTO revisions(page, version, html)
+      SELECT id, (SELECT max(version)+1 FROM revisions WHERE page = ?), ? FROM pages
+      WHERE id = ? AND generation = ? AND expires > unixepoch()
+      AND (SELECT count(*) FROM revisions WHERE page = ?) < 5 RETURNING version`)
+      .bind(id, html, id, page.generation, id).first()
+    if (!inserted) return reply('Five-version limit reached or page changed. Reopen the page to check.', 409)
+  } else if (request.method === 'PATCH') {
+    const target = Number(new URL(request.url).searchParams.get('version'))
+    if (!Number.isInteger(target) || target < 1 || target > 5) return reply('Invalid version.', 400)
+    const restored = await db.prepare(`UPDATE pages SET active = ?, generation = generation + 1
+      WHERE id = ? AND generation = ? AND expires > unixepoch()
+      AND EXISTS (SELECT 1 FROM revisions WHERE page = ? AND version = ?) RETURNING active`)
+      .bind(target, id, page.generation, id, target).first()
+    if (!restored) return stale()
+  } else return reply('Unsupported method.', 405)
+  return new Response(null, { status: 204 })
+}
+
+export default {
+  async fetch(request: Request, env: Env) {
+    const path = new URL(request.url).pathname
+    try {
+      if (path === '/' && request.method === 'GET') {
+        const shell = await env.ASSETS.fetch(request)
+        return shell.ok ? htmlResponse(shell.body) : shell
+      }
+      if (path === '/api/pages' && request.method === 'POST') return await create(request, env)
+      const match = path.match(/^\/api\/pages\/([a-f0-9]{32})$/)
+      if (match) return await manage(request, env, match[1])
+      return assets(request, env)
+    } catch (error) {
+      if (String(error).includes('CHECK constraint failed')) return reply('Storage limit reached. Try again later.', 507)
+      console.error('Page operation failed', request.method)
+      return reply('Could not reach page storage. Try again.', 503)
+    }
+  },
+  async scheduled(_event: ScheduledController, env: Env) {
+    await env.DB.batch([
+      env.DB.prepare(`DELETE FROM pages WHERE id IN
+        (SELECT id FROM pages WHERE expires <= unixepoch() ORDER BY expires LIMIT 500)`),
+      env.DB.prepare('DELETE FROM publish_limits WHERE reset <= unixepoch()'),
+    ])
+  },
+}
