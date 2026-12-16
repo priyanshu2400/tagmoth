@@ -1,0 +1,60 @@
+# Tagmoth
+
+Publish a single HTML file, share a temporary link, and update or restore the page at that same URL. Try the built-in **Sundown Sessions** invitation without creating an account.
+
+## Run locally
+
+Use Node.js 22.12 or newer and npm. Run these commands from the repository root.
+
+```sh
+npm ci
+npm start
+```
+
+Open [the editor](http://127.0.0.1:8787) and select **Publish page**. The second Worker serves links on port 8788. Both Workers use a local D1 database in `.wrangler/state`. Keep both ports available. Restart `npm start` after editing the frontend to rebuild its assets.
+
+Copy the link and private key separately. The link opens the page. The key grants edit, restore and delete access through **Manage page**. Keep the key somewhere private before closing the editor. Tagmoth stores only its hash.
+
+Run `npm test` from a second terminal with both Workers running. The tests exercise upload limits, private access, concurrent edits, page restoration, deletion, expiry and scheduled cleanup against local D1. The expiry test invokes the regular cleanup handler, which removes expired local records. For public deployments `npm run smoke` uses `APP_ORIGIN` and creates and deletes its own test page.
+
+## How publishing works
+
+| Component | Responsibility |
+| --- | --- |
+| [React editor](src/App.tsx) | CodeMirror input, file upload, preview, link controls and version history |
+| [App Worker](workers/app.ts) | Validates 128 KiB UTF-8 documents, issues owner keys, limits writes, schedules cleanup and authorizes edits |
+| [Viewer Worker](workers/viewer.ts) | Reads the live revision on a separate origin, checks expiry at read time, returns a trusted viewer shell and receives reports |
+| [Rendering policy](src/Frame.tsx) | Both routes use DOMPurify, an HTML allowlist, a restrictive CSP and an iframe with an empty sandbox |
+| [D1 schema](migrations/0001_pages.sql) | Stores up to five immutable revisions per page and enforces the storage budget transactionally |
+
+Use inline CSS and data images. Scripts, external assets, form controls and navigation are disabled. Uploaded source is accessible to anyone with a link, including any comments in the source. Keep private information out of uploads. Expiry choices are one hour, one day or seven days. Updating a page preserves its deadline. A change to the active version increments a generation counter so stale edits fail with HTTP 409.
+
+## Cloudflare and GitHub setup
+
+The [Terraform configuration](infra/main.tf) provisions the two Worker identities and shared D1 database. Wrangler manages their code, database bindings, static assets and cleanup schedule. The [workflow](.github/workflows/tagmoth.yml) runs local tests without account credentials. Live jobs require explicit configuration.
+
+1. Enable a Cloudflare Workers subdomain for the hosting account. Create an HCP Terraform organization and a workspace named `tagmoth`. Set workspace execution to **Local** so Terraform executes on the GitHub runner with state stored and locked in HCP.
+2. Configure the standalone GitHub repository with environments `planning` and `production`. Restrict production to `main` and require review for deployments. Set repository variables `TF_CLOUD_ORGANIZATION`, `CLOUDFLARE_ACCOUNT_ID` and `WORKERS_SUBDOMAIN`. The last value is the account subdomain alone, excluding `.workers.dev`.
+3. Supply `TF_STATE_TOKEN` in each environment for the workspace. Give the planning environment a `CLOUDFLARE_READ_TOKEN` with Worker and D1 read permissions. Give production a scoped `CLOUDFLARE_API_TOKEN` with Worker script and D1 edit permissions. Configure credentials in environment secrets.
+4. For a fresh account, Terraform creates the resources on the first approved release. If the account already contains these resources, import them into the workspace first and verify a clean plan. Protect the D1 database throughout.
+5. Set `HOSTING_ENABLED` to `true` and run **Tagmoth** on `main`. Review the plan summary. The production job compares a fresh plan with the reviewed changes before applying that saved plan. It migrates D1, deploys the viewer and app, records Worker versions and runs the smoke test. The editor address follows `https://tagmoth.<subdomain>.workers.dev`.
+6. Open the deployed address from a signed-out browser. Publish the sample, open its link from a second device, update and restore it, then delete the test page. Confirm that the old link returns 404. Use the editor address as the portfolio link.
+
+Owner pull requests from the same repository can run the authenticated plan. Forks receive credential-free checks. The release workflow attempts to restore prior Worker versions on failure. First deployments have no prior versions. Keep schema changes backward-compatible because reverting a Worker preserves D1 data. There is a separate **Restore** control in page history for user content.
+
+### Local infrastructure checks
+
+```sh
+terraform -chdir=infra init -backend=false -lockfile=readonly
+terraform -chdir=infra fmt -recursive -check
+terraform -chdir=infra validate
+terraform -chdir=infra test
+```
+
+The Terraform test uses a mock provider. Run `node scripts/release.mjs --dry-run` after a build with `WORKERS_SUBDOMAIN` and `D1_DATABASE_ID` set to check the bundles without uploading. Generated deployment configuration is ignored by Git.
+
+### Reports and takedowns
+
+Review flagged IDs in the Cloudflare D1 console with `SELECT id, expires FROM pages WHERE reported = 1`. Inspect the corresponding viewer link, then clear a resolved report with `UPDATE pages SET reported = 0 WHERE id = 'reviewed-id'`. To take down an abusive upload, verify the ID and delete only that row with `DELETE FROM pages WHERE id = 'reviewed-id'`. This cascades to its revisions. Check the viewer URL returns 404.
+
+[Milestones and acceptance criteria](PLAN.md)

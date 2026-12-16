@@ -34,7 +34,7 @@ jobs:
             curl --retry 30 --retry-delay 2 --retry-connrefused --fail --silent --show-error \
               "http://127.0.0.1:$port/mark.svg" -o /dev/null || { cat "$RUNNER_TEMP/tagmoth.log"; exit 1; }
           done
-          npm run smoke
+          npm test
       - name: Check deployment bundles
         env:
           WORKERS_SUBDOMAIN: test

@@ -61,6 +61,7 @@ export default function App() {
   const input = useRef<HTMLInputElement>(null)
   const size = bytes(source)
   const oversized = size > maxBytes
+  const local = page?.url.startsWith('http://127.0.0.1:')
 
   useEffect(() => {
     const timer = setTimeout(() => setPreview(oversized ? '' : source), 180)
@@ -243,10 +244,10 @@ export default function App() {
         <button className="primary" disabled={busy}>Open page</button>
       </form>
     </Modal>}
-    {modal === 'published' && page && <Modal title="Your page is live" close={close}>
-      <p>Anyone with this link can view it until {formatTime(page.expires)}.</p>
-      <label>Public link<div className="copyrow"><input readOnly value={page.url} onFocus={e => e.target.select()} />
-        <CopyButton label="Copy public link" value={page.url} /></div></label>
+    {modal === 'published' && page && <Modal title={local ? 'Local preview published' : 'Your page is live'} close={close}>
+      <p>{local ? 'This link works on this computer while Tagmoth is running.' : 'Anyone with the link can view this page.'} Expires {formatTime(page.expires)}.</p>
+      <label>{local ? 'Local link' : 'Public link'}<div className="copyrow"><input readOnly value={page.url} onFocus={e => e.target.select()} />
+        <CopyButton label="Copy page link" value={page.url} /></div></label>
       <label>Private key<div className="copyrow"><input type="password" readOnly value={page.id + '.' + page.token} />
         <CopyButton label="Copy private key" value={page.id + '.' + page.token} /></div></label>
       <p>Save this key privately before leaving. You’ll need it to edit, restore or delete the page.</p>

@@ -10,7 +10,9 @@
     "check": "tsc --noEmit",
     "build": "npm run check && vite build",
     "db:local": "wrangler d1 migrations apply DB --local --config wrangler.jsonc",
-    "start": "npm run build && npm run db:local && concurrently -k -n app,viewer \"wrangler dev --port 8787 --inspector-port 9229\" \"wrangler dev -c viewer.jsonc --port 8788 --inspector-port 9230\"",
+    "start": "npm run build && npm run db:local && npm run serve",
+    "serve": "concurrently -k --restart-tries 2 --restart-after 2500 -n app,viewer \"wrangler dev --port 8787 --inspector-port 9229 --test-scheduled\" \"wrangler dev -c viewer.jsonc --port 8788 --inspector-port 9230\"",
+    "test": "npm run smoke && node scripts/expiry.mjs",
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
