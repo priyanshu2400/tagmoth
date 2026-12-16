@@ -1,0 +1,121 @@
+name: Tagmoth
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "0"
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build, migrate and exercise both local Workers
+        run: |
+          npm start > "$RUNNER_TEMP/tagmoth.log" 2>&1 &
+          for port in 8787 8788; do
+            curl --retry 30 --retry-delay 2 --retry-connrefused --fail --silent --show-error \
+              "http://127.0.0.1:$port/mark.svg" -o /dev/null || { cat "$RUNNER_TEMP/tagmoth.log"; exit 1; }
+          done
+          npm run smoke
+      - name: Check deployment bundles
+        env:
+          WORKERS_SUBDOMAIN: test
+          D1_DATABASE_ID: 00000000-0000-4000-8000-000000000001
+        run: node scripts/release.mjs --dry-run
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - run: terraform -chdir=infra fmt -check -recursive
+      - run: terraform -chdir=infra init -backend=false -lockfile=readonly
+      - run: terraform -chdir=infra validate
+      - run: terraform -chdir=infra test
+
+  plan:
+    needs: check
+    if: >-
+      vars.HOSTING_ENABLED == 'true' &&
+      (github.ref == 'refs/heads/main' ||
+       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.user.login == github.repository_owner))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: planning
+    outputs:
+      digest: ${{ steps.plan.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - id: plan
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_READ_TOKEN }}
+          TF_TOKEN_app_terraform_io: ${{ secrets.TF_STATE_TOKEN }}
+          TF_CLOUD_ORGANIZATION: ${{ vars.TF_CLOUD_ORGANIZATION }}
+          TF_VAR_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          terraform -chdir=infra init -lockfile=readonly
+          bash scripts/plan.sh
+
+  release:
+    needs: plan
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    environment: production
+    concurrency: tagmoth-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - name: Recheck approved changes and apply the saved plan
+        env:
+          TF_CLOUD_ORGANIZATION: ${{ vars.TF_CLOUD_ORGANIZATION }}
+          TF_TOKEN_app_terraform_io: ${{ secrets.TF_STATE_TOKEN }}
+          TF_VAR_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          EXPECTED_DIGEST: ${{ needs.plan.outputs.digest }}
+        run: |
+          terraform -chdir=infra init -lockfile=readonly
+          test -n "$EXPECTED_DIGEST"
+          bash scripts/plan.sh
+          terraform -chdir=infra apply -input=false release.tfplan
+          echo "D1_DATABASE_ID=$(terraform -chdir=infra output -raw database_id)" >> "$GITHUB_ENV"
+      - name: Migrate, publish, verify and restore the previous release on failure
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WORKERS_SUBDOMAIN: ${{ vars.WORKERS_SUBDOMAIN }}
+        run: node scripts/release.mjs
