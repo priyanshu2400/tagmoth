@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars*
+.env*
+*.log
+*.tsbuildinfo
+.terraform/
+*.tfstate*
+*.tfplan
+*.tfvars*
+*.generated.json
+.DS_Store
