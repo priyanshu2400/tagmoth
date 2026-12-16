@@ -118,6 +118,7 @@ export default {
         const shell = await env.ASSETS.fetch(request)
         return shell.ok ? htmlResponse(shell.body) : shell
       }
+      if (path === '/api/pages/config' && request.method === 'GET') return json({ viewer: env.VIEWER_ORIGIN })
       if (path === '/api/pages' && request.method === 'POST') return await create(request, env)
       const match = path.match(/^\/api\/pages\/([a-f0-9]{32})$/)
       if (match) return await manage(request, env, match[1])

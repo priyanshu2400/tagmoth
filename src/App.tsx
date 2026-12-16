@@ -1,0 +1,277 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  ArrowUpRight, Check, ChevronDown, CircleHelp, ClipboardPaste, Clock3, CodeXml,
+  Copy, Expand, FileCode2, KeyRound, Monitor, RefreshCcw, Send, ShieldCheck,
+  Smartphone, Trash2, Upload, X, Eye, Minimize2, Plus,
+} from 'lucide-react'
+import sample from './example.html?raw'
+import { maxBytes, type Lifetime } from './limits'
+import { api, type Page, type History } from './api'
+import { Editor } from './Editor'
+import Frame from './Frame'
+
+const bytes = (text: string) => new TextEncoder().encode(text).length
+const formatTime = (epoch: number) => new Date(epoch * 1000).toLocaleString(undefined, {
+  dateStyle: 'medium', timeStyle: 'short',
+})
+
+function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const element = dialog.current!
+    element.showModal()
+    return () => element.close()
+  }, [])
+  return <dialog ref={dialog} aria-label={title} onCancel={e => { e.preventDefault(); close() }}>
+    <div className="dialog-heading"><h2>{title}</h2>
+      <button aria-label="Close" onClick={close}><X /></button>
+    </div>
+    {children}
+  </dialog>
+}
+
+function CopyButton({ label, value }: { label: string; value: string }) {
+  const [done, setDone] = useState(false)
+  return <button title={done ? 'Copied' : label} aria-label={done ? 'Copied' : label} onClick={async () => {
+    try {
+      await navigator.clipboard.writeText(value)
+      setDone(true)
+      setTimeout(() => setDone(false), 1800)
+    } catch {
+      window.prompt('Copy manually', value)
+    }
+  }}>{done ? <Check /> : <Copy />}</button>
+}
+
+export default function App() {
+  const [source, setSource] = useState(sample)
+  const [preview, setPreview] = useState(sample)
+  const [fileName, setFileName] = useState('index.html')
+  const [ttl, setTTL] = useState<Lifetime>('24h')
+  const [mobile, setMobile] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const [showOutput, setShowOutput] = useState(false)
+  const [modal, setModal] = useState<'manage' | 'help' | 'published' | 'delete' | 'versions' | null>(null)
+  const [page, setPage] = useState<Page>()
+  const [history, setHistory] = useState<History>()
+  const [key, setKey] = useState('')
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  const size = bytes(source)
+  const oversized = size > maxBytes
+
+  useEffect(() => {
+    const timer = setTimeout(() => setPreview(oversized ? '' : source), 180)
+    return () => clearTimeout(timer)
+  }, [source, oversized])
+
+  useEffect(() => {
+    function escape(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !modal) setExpanded(false)
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [modal])
+
+  function close() {
+    if (busy) return
+    setKey('')
+    setMessage('')
+    setModal(null)
+  }
+
+  async function run(action: () => Promise<void>) {
+    if (busy) return
+    setBusy(true)
+    setMessage('')
+    try {
+      await action()
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function replace(text: string, name = 'index.html') {
+    if (bytes(text) > maxBytes) throw new Error('Choose a file smaller than 128 KiB.')
+    setFileName(name)
+    setSource(text)
+    setShowOutput(false)
+    setMessage('')
+  }
+
+  function upload(file?: File) {
+    if (!file) return
+    run(async () => {
+      if (!/\.html?$/i.test(file.name)) throw new Error('Choose an .html or .htm file.')
+      if (file.size > maxBytes) throw new Error('Choose a file smaller than 128 KiB.')
+      replace(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()), file.name)
+    })
+  }
+
+  async function load(owner: Page) {
+    const data = await api<History>('/' + owner.id, 'GET', owner)
+    setPage({ ...owner, expires: data.expires })
+    setHistory(data)
+    replace(data.revisions.find(item => item.version === data.active)!.html)
+    setKey('')
+  }
+
+  function publish() {
+    run(async () => {
+      if (page && history) {
+        await api('/' + page.id, 'PUT', page, source, history.generation)
+        await load(page)
+      } else {
+        const created = await api<Page>('?ttl=' + ttl, 'POST', undefined, source)
+        setPage(created)
+        setHistory({ active: 1, generation: 1, expires: created.expires,
+          revisions: [{ version: 1, created: Date.now() / 1000, html: source }] })
+      }
+      setModal('published')
+    })
+  }
+
+  function reset() {
+    setPage(undefined)
+    setHistory(undefined)
+    replace('')
+    setModal(null)
+  }
+
+  const error = message && <div role="alert" className="error">{message}</div>
+  const badge = page && history && <button className="plain" onClick={() => setModal('versions')}>
+    <RefreshCcw />Version {history.active}</button>
+
+  return <div className="shell">
+    <header className="top">
+      <div className="brand"><img src="/mark.svg" alt="" />Tagmoth</div>
+      <nav>
+        {page && <button onClick={() => setModal('published')}><KeyRound />Link & key</button>}
+        {page ? <button onClick={() => {
+          if (confirm('Start a new page? Save your private key first to manage this link later.')) reset()
+        }}><Plus />New page</button> :
+          <button onClick={() => { setMessage(''); setModal('manage') }}><KeyRound />Manage page</button>}
+        <button title="How it works" aria-label="How it works" onClick={() => setModal('help')}><CircleHelp /></button>
+      </nav>
+    </header>
+    <main className="workspace" onDragOver={event => { event.preventDefault(); setDragging(true) }}
+      onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragging(false) }}
+      onDrop={event => { event.preventDefault(); setDragging(false); upload(event.dataTransfer.files[0]) }}>
+      {dragging && <div className="drop">Drop your HTML file here</div>}
+      <div className="toolbar">
+        <div className="group">
+          <input hidden ref={input} type="file" accept=".html,.htm,text/html" onChange={e => {
+            upload(e.target.files?.[0]); e.target.value = ''
+          }} />
+          <button className="outline" onClick={() => input.current?.click()}><Upload />Upload HTML</button>
+          <button className="outline" onClick={() => run(async () => {
+            const text = await navigator.clipboard.readText().catch(() => '')
+            if (!text) throw new Error('Paste directly into the source editor with Ctrl+V or ⌘V.')
+            replace(text)
+          })}><ClipboardPaste />Paste</button>
+          {page ? badge : <button onClick={() => replace(sample)}><FileCode2 />Example</button>}
+        </div>
+        <div className="group publish">
+          {page ? <button onClick={() => setModal('delete')}><Trash2 />Delete</button> :
+            <label className="lifetime"><Clock3 /><span>Expires in</span>
+              <select aria-label="Expires in" value={ttl} onChange={e => setTTL(e.target.value as Lifetime)}>
+                <option value="1h">1 hour</option>
+                <option value="24h">24 hours</option>
+                <option value="7d">7 days</option>
+              </select><ChevronDown />
+            </label>}
+          <button className="primary" onClick={publish} disabled={busy || !source.trim() || oversized || history?.revisions.length === 5}>
+            <Send />{busy ? 'Working…' : page ? 'Save version' : 'Publish page'}
+          </button>
+        </div>
+      </div>
+      {!modal && error}
+      <div className="switcher">
+        <button aria-pressed={!showOutput} onClick={() => setShowOutput(false)}><CodeXml />Code</button>
+        <button aria-pressed={showOutput} onClick={() => setShowOutput(true)}><Eye />Preview</button>
+      </div>
+      <div className={`panels ${showOutput ? 'show-output' : ''}`}>
+        <section className="panel input">
+          <div className="panel-head">
+            <h2><CodeXml />{fileName}</h2>
+            <CopyButton value={source} label="Copy HTML" />
+            <button title="Clear editor" aria-label="Clear editor" onClick={() => replace('')}><Trash2 /></button>
+          </div>
+          <Editor source={source} onEdit={setSource} />
+          <div className="status"><span>HTML</span><span className={oversized ? 'danger' : ''}>
+            {(size / 1024).toFixed(1)} / 128 KiB</span></div>
+        </section>
+        <section className={`panel output ${expanded ? 'full' : ''}`}>
+          <div className="panel-head">
+            <h2><span className="live" />Live preview</h2>
+            <div className="devices">
+              <button title="Desktop" aria-label="Desktop width" aria-pressed={!mobile} onClick={() => setMobile(false)}><Monitor /></button>
+              <button title="Phone" aria-label="Phone width" aria-pressed={mobile} onClick={() => setMobile(true)}><Smartphone /></button>
+            </div>
+            <button title={expanded ? 'Exit full screen' : 'Full screen'} aria-label={expanded ? 'Exit full screen' : 'Full screen'}
+              onClick={() => setExpanded(!expanded)}>{expanded ? <Minimize2 /> : <Expand />}</button>
+          </div>
+          <div className={`canvas ${mobile ? 'phone' : ''}`}>
+            {preview.trim() ? <Frame source={preview} /> : <p>{oversized ? 'HTML exceeds 128 KiB' : 'Add HTML to preview your page'}</p>}
+          </div>
+        </section>
+      </div>
+      <footer className="foot"><ShieldCheck />Sandboxed preview <span>·</span> Scripts, forms and external resources are blocked.</footer>
+    </main>
+    {modal === 'help' && <Modal title="How Tagmoth works" close={close}>
+      <p>Drop in one HTML file, paste your code or edit the example. Embedded styles and inline images work. Scripts, forms, links and external resources are disabled.</p>
+      <p>Choose an expiry and publish. Anyone with the public link can view the page. Keep the private key to change or remove it from Manage page.</p>
+      <p>Save up to five versions at the same link. Restoring an earlier version keeps the original expiry.</p>
+    </Modal>}
+    {modal === 'manage' && <Modal title="Manage a page" close={close}>
+      <form onSubmit={event => {
+        event.preventDefault()
+        run(async () => {
+          const [id, token] = key.trim().split('.')
+          if (!/^[a-f0-9]{32}$/.test(id) || !/^[a-f0-9]{64}$/.test(token)) throw new Error('Enter the private key from publishing.')
+          const settings = await api<{ viewer: string }>('/config')
+          await load({ id, token, url: settings.viewer + '/p/' + id, expires: 0 })
+          setModal('versions')
+        })
+      }}>
+        <label>Private key<input type="password" value={key} onChange={e => setKey(e.target.value)} required /></label>
+        {error}
+        <button className="primary" disabled={busy}>Open page</button>
+      </form>
+    </Modal>}
+    {modal === 'published' && page && <Modal title="Your page is live" close={close}>
+      <p>Anyone with this link can view it until {formatTime(page.expires)}.</p>
+      <label>Public link<div className="copyrow"><input readOnly value={page.url} onFocus={e => e.target.select()} />
+        <CopyButton label="Copy public link" value={page.url} /></div></label>
+      <label>Private key<div className="copyrow"><input type="password" readOnly value={page.id + '.' + page.token} />
+        <CopyButton label="Copy private key" value={page.id + '.' + page.token} /></div></label>
+      <p>Save this key privately before leaving. You’ll need it to edit, restore or delete the page.</p>
+      <a className="primary" href={page.url} target="_blank" rel="noreferrer">Open page <ArrowUpRight /></a>
+    </Modal>}
+    {modal === 'versions' && page && history && <Modal title="Page history" close={close}>
+      <p>{history.revisions.length} of 5 versions saved. Expires {formatTime(page.expires)}.</p>
+      {history.revisions.map(item => <div className="version" key={item.version}>
+        <strong>v{item.version}</strong> {formatTime(item.created)}
+        {item.version === history.active ? <b>Live</b> :
+          <button className="outline" disabled={busy} onClick={() => run(async () => {
+            await api('/' + page.id + '?version=' + item.version, 'PATCH', page, undefined, history.generation)
+            await load(page)
+          })}>Restore</button>}
+      </div>)}
+      {error}
+      <button className="primary" onClick={close}>Return to editor</button>
+    </Modal>}
+    {modal === 'delete' && page && <Modal title="Delete this page?" close={close}>
+      <p>This removes the link and every saved version. This action is permanent.</p>
+      {error}
+      <button className="primary remove" disabled={busy} onClick={() => run(async () => {
+        await api('/' + page.id, 'DELETE', page)
+        reset()
+      })}>Delete page</button>
+    </Modal>}
+  </div>
+}

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Sundown Sessions</title>
+  <style>
+    body {
+      margin: 0;
+      color: #292036;
+      background: #fff0d4;
+      text-align: center;
+      font-family: Georgia, serif;
+    }
+
+    .poster {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: min(16vw, 15vh);
+      font-weight: normal;
+      letter-spacing: -.065em;
+      line-height: .83;
+    }
+
+    em { font-weight: normal; }
+
+    header {
+      padding: 7vh 0 2vh;
+    }
+
+    p {
+      margin: 0 0 4vh;
+      font: bold min(2.3vw, 2.1vh) Arial, sans-serif;
+      letter-spacing: .28em;
+      text-transform: uppercase;
+    }
+
+    .sky {
+      position: relative;
+      min-height: 155px;
+      flex: 1;
+      background: linear-gradient(#fff0d4, #ffcf9d 65%, #eb8c64);
+    }
+
+    .sun {
+      position: absolute;
+      background: #ff6337;
+      border-radius: 50%;
+      left: 50%;
+      top: 13%;
+      width: min(26vw, 26vh);
+      aspect-ratio: 1;
+      transform: translateX(-50%);
+    }
+
+    .hills {
+      position: absolute;
+      inset: 0;
+      background: #ef9368;
+      clip-path: polygon(0 28%, 6% 35%, 9% 34%, 16% 43%,
+        22% 38%, 31% 53%, 39% 48%, 50% 60%, 57% 52%,
+        62% 54%, 71% 39%, 74% 40%, 82% 30%, 90% 35%,
+        95% 26%, 100% 28%, 100% 100%, 0 100%);
+    }
+
+    .far {
+      background: #c56568;
+      transform: translateY(7%) scaleX(-1);
+    }
+
+    .mid {
+      background: #804c68;
+      clip-path: polygon(0 35%, 10% 47%, 15% 45%, 21% 56%,
+        36% 61%, 45% 70%, 55% 71%, 65% 59%, 72% 58%,
+        84% 40%, 89% 48%, 100% 35%, 100% 100%, 0 100%);
+    }
+
+    .near {
+      background: #472f50;
+      clip-path: polygon(0 54%, 14% 59%, 21% 66%, 30% 68%,
+        39% 74%, 57% 82%, 72% 70%, 79% 68%, 91% 52%,
+        100% 50%, 100% 100%, 0 100%);
+    }
+
+    .front {
+      background: #292036;
+      clip-path: polygon(0 66%, 9% 71%, 14% 76%, 25% 79%,
+        43% 91%, 58% 88%, 66% 83%, 72% 82%, 82% 76%,
+        94% 69%, 100% 61%, 100% 100%, 0 100%);
+    }
+
+    .bird {
+      position: absolute;
+      width: 5%;
+      height: 5%;
+      background: #392847;
+      clip-path: polygon(0 0, 27% 10%, 50% 52%, 70% 8%,
+        100% 0, 70% 36%, 50% 100%, 26% 39%);
+    }
+
+    footer {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-evenly;
+      padding: 3vh 3vw 5vh;
+      background: #292036;
+      color: #fff0d4;
+      font: bold min(2.4vw, 2.2vh) Arial, sans-serif;
+      text-transform: uppercase;
+      letter-spacing: .15em;
+    }
+  </style>
+</head>
+<body>
+  <main class="poster">
+    <header>
+      <p>Live music in the hills</p>
+      <h1>Sundown<br><em>Sessions</em></h1>
+    </header>
+    <div class="sky">
+      <div class="sun"></div>
+      <i class="bird" style="top:21%;left:68%"></i>
+      <i class="bird" style="top:15%;left:75%;width:3%"></i>
+      <i class="bird" style="top:27%;left:78%;width:4%"></i>
+      <div class="hills"></div>
+      <div class="hills far"></div>
+      <div class="hills mid"></div>
+      <div class="hills near"></div>
+      <div class="hills front"></div>
+    </div>
+    <footer>
+      <span>Jun 21</span> ✳ <span>Nandi Hills</span> ✳ <span>5 PM</span>
+    </footer>
+  </main>
+</body>
+</html>
