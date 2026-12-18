@@ -24,7 +24,7 @@
 ### Publish and share · 4–6 hours
 
 - [x] Run the app and viewer as separate Workers on two local origins using one D1 database. Use separate hostnames when deploying.
-- [x] Use a proposed limit of 128 KiB of UTF-8 HTML per page, measured on the server. Support embedded CSS and inline images. Start with static HTML. Explain the limits on scripts, forms, remote assets and navigation before publishing.
+- [x] Allow 1 MiB of UTF-8 HTML per version, measured on the server. Support embedded CSS and inline images. Start with static HTML. Explain the limits on scripts, forms, remote assets and navigation before publishing.
 - [x] Apply the same rendering policy to the local preview and the public page. Use a maintained HTML sanitizer with an explicit allowlist, an iframe with an empty sandbox attribute, and a restrictive Content Security Policy. Block scripts, forms, redirects, pop-ups and network loads. Render user content only inside the frame. Keep the viewer's report link and user-content label outside it.
 - [x] Offer expiry after 1 hour, 24 hours (default) or 7 days. Generate a random public ID and a separate high-entropy owner token. Store only the token hash. Return the token once and offer to save it privately. **Copy public link** must copy only the viewer URL.
 - [x] Add server-side upload throttling, a way to report a page by ID and an operator takedown procedure before opening anonymous uploads. Keep file contents and owner tokens out of logs.
@@ -71,7 +71,7 @@
 
 ## Free-tier constraints
 
-Workers Free allows 100,000 dynamic requests per day with a 10 ms CPU budget per invocation. D1 Free allows 500 MB per database, 5 GB across the account, 5 million rows read and 100,000 rows written per day. These are shared usage limits. Start with a 250 MiB application content budget to leave space for metadata, indexes and migrations. Measure CPU time with the largest accepted example before launch and lower the file limit if needed. [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) · [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) · [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/)
+Workers Free allows 100,000 dynamic requests per day with a 10 ms CPU budget per invocation. D1 Free allows 500 MB per database, 5 GB across the account, 5 million rows read and 100,000 rows written per day. These are shared usage limits. The application reserves 350 MiB for HTML across all revisions. Monitor physical database size separately because indexes, metadata and space needed for table rebuilds consume additional storage. [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) · [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) · [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/)
 
 Use a standalone repository containing only Tagmoth source for the public portfolio. Standard GitHub-hosted runners are free for public repositories. HCP Terraform Free supports up to 500 managed resources. [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) · [HCP Terraform plans](https://developer.hashicorp.com/terraform/cloud-docs/overview)
 

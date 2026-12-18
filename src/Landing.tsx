@@ -4,6 +4,7 @@ import {
   Eye, FileUp, KeyRound, Link2, Menu, MousePointer2, Sparkles, X,
 } from 'lucide-react'
 import Frame from './Frame'
+import { maxSizeLabel } from './limits'
 import { findTemplate, promptFor, templates } from './templates'
 import './landing.css'
 
@@ -106,7 +107,7 @@ function How() {
   return <section className="how wrap" id="how">
     <h2>How it works</h2>
     <div className="steps">
-      <div><FileUp /><h3>Bring your HTML</h3><p>Paste a snippet, drop in a single HTML file up to 128 KiB, or customize an example.</p></div>
+      <div><FileUp /><h3>Bring your HTML</h3><p>Paste a snippet, drop in a single HTML file up to {maxSizeLabel}, or customize an example.</p></div>
       <div><CodeXml /><h3>Make it yours</h3><p>Edit the code and check the desktop or phone preview. Use embedded CSS and inline images.</p></div>
       <div><Clock3 /><h3>Choose how long to share</h3><p>Publish for an hour, a day or a week. Save your private key to update, restore or delete the page.</p></div>
     </div>
@@ -137,7 +138,7 @@ function Guide() {
   return <section className="guide wrap" id="guide">
     <h2>Quick answers</h2>
     <details><summary>What can I publish?</summary>
-      <p>One UTF-8 HTML file up to 128 KiB, with inline CSS, system fonts and embedded data images. The sandbox blocks JavaScript, forms, navigation and external resources. Use the preview to check your design.</p>
+      <p>One UTF-8 HTML file up to {maxSizeLabel}, with inline CSS, system fonts and embedded data images. The sandbox blocks JavaScript, forms, navigation and external resources. Use the preview to check your design.</p>
     </details>
     <details><summary>Who can see my page?</summary>
       <p>Anyone with the link can view the page and its HTML, including comments. Keep personal information and secrets out of uploads. The link expires after the period you choose.</p>

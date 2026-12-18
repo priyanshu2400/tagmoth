@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowUpRight, Check, ChevronDown, CircleHelp, ClipboardPaste, Clock3, CodeXml,
   Copy, Download, Expand, LayoutGrid, KeyRound, Monitor, RefreshCcw, Send, ShieldCheck,
@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import { findTemplate, templates } from './templates'
 import { RecentLinks, RememberLink, forgetLink } from './Recent'
-import { maxBytes, type Lifetime } from './limits'
+import { maxBytes, maxSizeLabel, type Lifetime } from './limits'
 import { api, type Page, type History } from './api'
 import { Editor } from './Editor'
 import Frame from './Frame'
@@ -71,7 +71,7 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  const size = bytes(source)
+  const size = useMemo(() => bytes(source), [source])
   const oversized = size > maxBytes
   const local = page?.url.startsWith('http://127.0.0.1:')
 
@@ -110,7 +110,7 @@ export default function App() {
   }
 
   function replace(text: string, name = 'index.html') {
-    if (bytes(text) > maxBytes) throw new Error('Choose a file smaller than 128 KiB.')
+    if (bytes(text) > maxBytes) throw new Error(`Choose HTML up to ${maxSizeLabel}.`)
     setFileName(name)
     setSource(text)
     setShowOutput(false)
@@ -121,16 +121,18 @@ export default function App() {
     if (!file) return
     run(async () => {
       if (!/\.html?$/i.test(file.name)) throw new Error('Choose an .html or .htm file.')
-      if (file.size > maxBytes) throw new Error('Choose a file smaller than 128 KiB.')
+      if (file.size > maxBytes) throw new Error(`Choose a file up to ${maxSizeLabel}.`)
       replace(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()), file.name)
     })
   }
 
   async function load(owner: Page) {
     const data = await api<History>('/' + owner.id, 'GET', owner)
+    const active = data.revisions.find(item => item.version === data.active)
+    if (!active?.html) throw new Error('Could not load the current version. Please try again.')
     setPage({ ...owner, expires: data.expires })
     setHistory(data)
-    replace(data.revisions.find(item => item.version === data.active)!.html)
+    replace(active.html)
     setKey('')
   }
 
@@ -219,7 +221,8 @@ export default function App() {
           </div>
           <Editor source={source} onEdit={setSource} />
           <div className="status"><span>HTML</span><span className={oversized ? 'danger' : ''}>
-            {(size / 1024).toFixed(1)} / 128 KiB</span></div>
+            {oversized ? `${(size - maxBytes).toLocaleString()} ${size - maxBytes === 1 ? 'byte' : 'bytes'} over ${maxSizeLabel}` :
+              `${(size / 1024).toFixed(1)} KiB / ${maxSizeLabel}`}</span></div>
         </section>
         <section className={`panel output ${expanded ? 'full' : ''}`}>
           <div className="panel-head">
@@ -232,7 +235,7 @@ export default function App() {
               onClick={() => setExpanded(!expanded)}>{expanded ? <Minimize2 /> : <Expand />}</button>
           </div>
           <div className={`canvas ${mobile ? 'phone' : ''}`}>
-            {preview.trim() ? <Frame source={preview} /> : oversized ? <p>HTML exceeds 128 KiB</p> :
+            {oversized ? <p>HTML exceeds {maxSizeLabel}</p> : preview.trim() ? <Frame source={preview} /> :
               <div className="empty-preview">
                 <CodeXml /><h3>Preview your page</h3>
                 <p>Drop an HTML file here or paste code into the editor.</p>

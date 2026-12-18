@@ -27,10 +27,14 @@ Run `npm test` from a second terminal with both Workers running. The tests exerc
 | --- | --- |
 | [Homepage](src/Landing.tsx) | Example gallery, template previews, AI prompts and publishing guide |
 | [React editor](src/App.tsx) | CodeMirror input, file upload, preview, link controls and version history |
-| [App Worker](workers/app.ts) | Validates 128 KiB UTF-8 documents, issues owner keys, limits writes, schedules cleanup and authorizes edits |
+| [App Worker](workers/app.ts) | Validates UTF-8 documents up to 1 MiB, issues owner keys, limits writes, schedules cleanup and authorizes edits |
 | [Viewer Worker](workers/viewer.ts) | Reads the live revision on a separate origin, checks expiry at read time, returns a trusted viewer shell and receives reports |
 | [Rendering policy](src/Frame.tsx) | Both routes use DOMPurify, an HTML allowlist, a restrictive CSP and an iframe with an empty sandbox |
-| [D1 schema](migrations/0001_pages.sql) | Stores up to five immutable revisions per page and enforces the storage budget transactionally |
+| [D1 migrations](migrations/) | Store up to five immutable revisions per page and enforce the storage budget transactionally |
+
+Each version can contain up to 1 MiB (1,048,576 UTF-8 bytes), including embedded images and styles. All versions share 350 MiB (367,001,600 bytes) and 50,000 revision slots. From empty, that allows 350 single-version pages at maximum size, or 70 pages with five full-size versions each. Restoring an existing version consumes no extra space. Expired records count toward storage until cleanup.
+
+History returns version numbers and timestamps for every revision, with HTML only on the active one. Inactive entries have `html: null`. Run `npm run test:size` against the local Workers to check exact byte boundaries, restoration and response sizes. It creates one test page and deletes it afterward. Set `APP_ORIGIN` only when intentionally testing a deployment. Timings include network and database waits.
 
 Use inline CSS and data images. Scripts, external assets, form controls and navigation are disabled. Uploaded source is accessible to anyone with a link, including any comments in the source. Keep private information out of uploads. Expiry choices are one hour, one day or seven days. Updating a page preserves its deadline. A change to the active version increments a generation counter so stale edits fail with HTTP 409.
 

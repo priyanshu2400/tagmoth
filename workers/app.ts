@@ -1,4 +1,4 @@
-import { lifetimes, maxBytes, type Lifetime } from '../src/limits'
+import { lifetimes, maxBytes, maxSizeLabel, type Lifetime } from '../src/limits'
 import { assets, htmlResponse, reply, type Env } from './common'
 
 function json(data: unknown, status = 200) {
@@ -35,7 +35,7 @@ async function readHtml(request: Request) {
     if (done) break
     if (length + value.length > maxBytes) {
       await reader.cancel()
-      return reply('Keep the HTML under 128 KiB.', 413)
+      return reply(`Keep the HTML at or below ${maxSizeLabel}.`, 413)
     }
     data.set(value, length)
     length += value.length
@@ -77,8 +77,10 @@ async function manage(request: Request, env: Env, id: string) {
   if (!page) return reply('Check the private key. This link may have expired or been deleted.', 404)
 
   if (request.method === 'GET') {
-    const { results } = await db.prepare(`SELECT version, created, html FROM revisions
-      WHERE page = ? ORDER BY version DESC`).bind(id).all()
+    // Return metadata for every version but only transfer one document.
+    const { results } = await db.prepare(`SELECT version, created,
+      CASE WHEN version = ? THEN html END AS html FROM revisions
+      WHERE page = ? ORDER BY version DESC`).bind(page.active, id).all()
     return json({ ...page, revisions: results })
   }
   if (request.method === 'DELETE') {

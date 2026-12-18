@@ -19,7 +19,7 @@ for (const path of ['/', '/editor', '/examples', '/manage', '/docs', ...examples
 await status(await fetch(base + '/examples/missing'), 404)
 await status(await create(' '), 400)
 await status(await create(first, 'unlimited'), 400)
-await status(await create('é'.repeat(65537)), 413)
+await status(await create('é'.repeat(524288) + 'x'), 413)
 
 const created = await create(first)
 await status(created, 201)

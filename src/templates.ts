@@ -1,4 +1,5 @@
 import invitation from './example.html?raw'
+import { maxSizeLabel } from './limits'
 import portfolio from './templates/portfolio.html?raw'
 import menu from './templates/menu.html?raw'
 import journal from './templates/journal.html?raw'
@@ -28,5 +29,5 @@ export function findTemplate(slug: string | null) {
 }
 
 export function promptFor(template: typeof templates[number]) {
-  return template.prompt + ' Return only a single responsive HTML document under 128 KiB. Embed the CSS in a style tag. Use system fonts, static HTML and CSS only. Avoid scripts, forms, links, external files, SVG and remote images.'
+  return template.prompt + ` Return only a single responsive HTML document up to ${maxSizeLabel}. Embed the CSS in a style tag. Use system fonts, static HTML and CSS only. Avoid scripts, forms, links, external files, SVG and remote images.`
 }
