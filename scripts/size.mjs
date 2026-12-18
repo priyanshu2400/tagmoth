@@ -28,6 +28,24 @@ async function check(label, url, options, expected) {
 
 const body = document(1)
 await check('Oversize upload', api, { method: 'POST', headers, body: body + '!' }, 413)
+if (!process.env.APP_ORIGIN) {
+  // Exercise the no-Content-Length path and a split UTF-8 character locally.
+  async function* chunks(extra) {
+    yield Buffer.alloc(limit - 2, 97)
+    yield Uint8Array.of(0xc3)
+    yield Uint8Array.of(0xa9, ...extra)
+  }
+  const stream = extra => ({ method: 'POST', headers, body: chunks(extra), duplex: 'half' })
+  await check('Oversize stream', api, stream([33]), 413)
+  const result = JSON.parse(await check('Full stream', api + '?ttl=7d', stream([]), 201))
+  try {
+    assert(Math.abs(result.expires - Date.now() / 1000 - 604800) < 120)
+  } finally {
+    await check('Delete stream fixture', api + '/' + result.id, {
+      method: 'DELETE', headers: { Authorization: 'Bearer ' + result.token },
+    }, 204)
+  }
+}
 const { id, token, url, expires } = JSON.parse(await check('Publish', api, { method: 'POST', headers, body }, 201))
 const endpoint = api + '/' + id
 const auth = { ...headers, Authorization: 'Bearer ' + token }

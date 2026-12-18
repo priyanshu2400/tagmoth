@@ -27,21 +27,33 @@ async function readHtml(request: Request) {
   if (request.headers.get('Content-Type')?.split(';')[0] !== 'text/html' || !request.body) {
     return reply('Send a single HTML document.', 415)
   }
-  const reader = request.body.getReader()
-  const data = new Uint8Array(maxBytes)
-  let length = 0
-  while (true) {
-    const { value, done } = await reader.read()
-    if (done) break
-    if (length + value.length > maxBytes) {
-      await reader.cancel()
-      return reply(`Keep the HTML at or below ${maxSizeLabel}.`, 413)
+  const tooLarge = () => reply(`Keep the HTML at or below ${maxSizeLabel}.`, 413)
+  const declared = Number(request.headers.get('Content-Length') ?? -1)
+  if (declared > maxBytes) return tooLarge()
+  let data: Uint8Array
+  if (Number.isSafeInteger(declared) && declared >= 0) {
+    // Fixed-length browser uploads can use the runtime's native body reader.
+    data = new Uint8Array(await request.arrayBuffer())
+    if (data.byteLength > maxBytes) return tooLarge()
+  } else {
+    // Chunked requests have no size guarantee. Stop as soon as the limit is exceeded.
+    const reader = request.body.getReader()
+    const buffer = new Uint8Array(maxBytes)
+    let length = 0
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      if (length + value.length > maxBytes) {
+        await reader.cancel()
+        return tooLarge()
+      }
+      buffer.set(value, length)
+      length += value.length
     }
-    data.set(value, length)
-    length += value.length
+    data = buffer.subarray(0, length)
   }
   try {
-    const html = new TextDecoder('utf-8', { fatal: true }).decode(data.subarray(0, length))
+    const html = new TextDecoder('utf-8', { fatal: true }).decode(data)
     return html.trim() ? html : reply('Add some HTML before publishing.', 400)
   } catch {
     return reply('Choose a UTF-8 document.', 400)
@@ -91,6 +103,8 @@ async function manage(request: Request, env: Env, id: string) {
   const stale = () => reply('This page changed. Reopen it with your private key before editing.', 409)
   if (request.headers.get('If-Match') !== String(page.generation)) return stale()
   if (request.method === 'PUT') {
+    // Version 5 implies a full history. Keep the SQL guard for restores and races.
+    if (page.active === 5) return reply('Five-version limit reached.', 409)
     const html = await readHtml(request)
     if (html instanceof Response) return html
     if (!await allowWrite(request, db)) return reply('Upload limit reached. Try again in ten minutes.', 429)
