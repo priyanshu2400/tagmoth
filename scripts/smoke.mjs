@@ -12,7 +12,11 @@ const status = async (response, expected) => {
   }
 }
 
-await status(await fetch(base), 200)
+const examples = ['portfolio', 'invitation', 'menu', 'report', 'resume', 'alpine-days']
+for (const path of ['/', '/editor', '/examples', '/manage', '/docs', ...examples.map(slug => '/examples/' + slug)]) {
+  await status(await fetch(base + path), 200)
+}
+await status(await fetch(base + '/examples/missing'), 404)
 await status(await create(' '), 400)
 await status(await create(first, 'unlimited'), 400)
 await status(await create('é'.repeat(65537)), 413)

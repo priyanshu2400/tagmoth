@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alex Lin — Résumé</title>
+  <style>
+    body { background: #fffaf4; color: #25231e; margin: 7vw; font: max(2.2vw, 15px)/1.5 Arial, sans-serif; }
+    h1 { letter-spacing: -.065em; font: 10vw/1 Georgia; margin: 0 0 2vw; }
+    h1 span { color: #ed592b; }
+    header, article { display: grid; grid-template-columns: 32% 68%; border-top: 1px solid; padding: 3vw 0; }
+    header { display: flex; justify-content: space-between; margin-bottom: 5vw; border-top: none; }
+    h2 { color: #bf4219; font-size: .88em; text-transform: uppercase; letter-spacing: .08em; margin: 0; }
+    p { margin: 1vw 0 2.5vw; }
+    @media (max-width: 550px) {
+      article, header { display: block; }
+      h2 { margin: 3vw 0; }
+      h1 { font-size: 16vw; }
+    }
+  </style>
+</head>
+<body>
+  <h1>Alex Lin<span>.</span></h1>
+  <header><b>Software engineer</b> alex@example.com</header>
+  <article>
+    <h2>Experience</h2>
+    <div>
+      <b>Field Studio · 2024 to present</b>
+      <p>Built a collaborative map editor used by urban planners across six cities.</p>
+      <b>North Labs · 2021 to 2024</b>
+      <p>Developed APIs and data pipelines for real-time transport updates.</p>
+    </div>
+  </article>
+  <article><h2>Skills</h2><div>Go, TypeScript, PostgreSQL and Kubernetes</div></article>
+  <article><h2>Education</h2><div>BSc Computer Science · 2021</div></article>
+</body>
+</html>

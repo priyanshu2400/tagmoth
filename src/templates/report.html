@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quarterly report</title>
+  <style>
+    body { background: #142d30; color: #e9f5ec; margin: 0; font-family: Arial, sans-serif; }
+    main { padding: 6vw; box-sizing: border-box; min-height: 100vh; display: grid; align-content: center; }
+    header, footer { display: flex; align-items: center; justify-content: space-between; font-size: 2.3vw; }
+    b { font-size: 3.2vw; letter-spacing: -.07em; }
+    p { font-size: 2.6vw; margin: 6vw 0 .3vw; }
+    h1 { font-weight: 500; font-size: 9vw; letter-spacing: -.06em; margin: 0; }
+    span { color: #c5f782; font-size: .44em; letter-spacing: -.03em; }
+    figure { height: 24vw; display: flex; gap: 1.3vw; align-items: end; margin: 3vw 0 1vw; border-bottom: 1px solid #799792; }
+    i { background: #81c6ae; border-radius: .6vw .6vw 0 0; flex: 1; }
+    i:last-child { background: #c5f782; }
+    footer { font-size: 2vw; color: #bfd6cf; }
+    @media (max-width: 540px) {
+      header, footer, p, b { font-size: 4vw; }
+      h1 { font-size: 14vw; }
+      figure { height: 50vw; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header><b>◒ Grove</b>Q3 · Growth report</header>
+    <p>Monthly active readers</p>
+    <h1>24,810 <span>↗ 18.2%</span></h1>
+    <figure aria-label="Weekly readers grew from July through September">
+      <i style="height:36%"></i><i style="height:43%"></i><i style="height:38%"></i>
+      <i style="height:57%"></i><i style="height:51%"></i><i style="height:68%"></i>
+      <i style="height:61%"></i><i style="height:73%"></i><i style="height:85%"></i>
+      <i style="height:79%"></i><i style="height:88%"></i><i style="height:100%"></i>
+    </figure>
+    <footer>July <div>August</div> September</footer>
+  </main>
+</body>
+</html>

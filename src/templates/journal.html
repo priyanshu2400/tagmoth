@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alpine Days</title>
+  <style>
+    body { margin: 0; color: #29263e; background: #ffdf9b; }
+    main { position: relative; min-height: 100vh; text-align: center; }
+    img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+    header { position: relative; z-index: 1; padding-top: 7vh; }
+    small { font: bold min(2.1vw, 3vh) Arial, sans-serif; letter-spacing: .28em; }
+    h1 { font: normal min(12.6vw, 18vh)/1.05 Georgia, serif; letter-spacing: -.065em; margin: 1vh 0; }
+    @media (max-aspect-ratio: 1/1) {
+      img { height: 77vh; top: 23vh; mask-image: linear-gradient(transparent, black 15%); }
+      h1 { font-size: 16vw; }
+      small { font-size: 3vw; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <small>A TRAVEL JOURNAL</small>
+      <h1>Alpine <em>Days</em></h1>
+    </header>
+    <img alt="An illustrated alpine meadow with a chalet" src="{{image}}">
+  </main>
+</body>
+</html>

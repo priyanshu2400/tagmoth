@@ -1,8 +1,10 @@
 # Tagmoth
 
-[Open the live editor](https://tagmoth.priyanshujha024.workers.dev/) · [Build and test runs](https://github.com/priyanshu2400/tagmoth/actions)
+[Try Tagmoth](https://tagmoth.priyanshujha024.workers.dev/) · [Browse examples](https://tagmoth.priyanshujha024.workers.dev/examples) · [Open the editor](https://tagmoth.priyanshujha024.workers.dev/editor) · [Build and test runs](https://github.com/priyanshu2400/tagmoth/actions)
 
-Publish a single HTML file, share a temporary link, and update or restore the page at that same URL. Try the built-in **Sundown Sessions** invitation without creating an account.
+Publish a single HTML file, share a temporary link or QR code, and update or restore the page at the same URL. No account required.
+
+Start with a portfolio, invitation, café menu, report, résumé or travel journal. Each example opens as editable HTML with its assets embedded. You can also copy a prompt into your preferred AI chat and paste the result into the editor. Tagmoth makes no AI service calls.
 
 ## Run locally
 
@@ -13,9 +15,9 @@ npm ci
 npm start
 ```
 
-Open [the editor](http://127.0.0.1:8787) and select **Publish page**. The second Worker serves links on port 8788. Both Workers use a local D1 database in `.wrangler/state`. Keep both ports available. Restart `npm start` after editing the frontend to rebuild its assets.
+Open [the homepage](http://127.0.0.1:8787), select **Use template** on an example, then select **Publish page**. To start with your own HTML, open [the editor](http://127.0.0.1:8787/editor). The second Worker serves local links on port 8788. Both Workers use a local D1 database in `.wrangler/state`. Keep both ports available. Restart `npm start` after editing the frontend to rebuild its assets.
 
-Copy the link and private key separately. The link opens the page. The key grants edit, restore and delete access through **Manage page**. Keep the key somewhere private before closing the editor. Tagmoth stores only its hash.
+Copy the link and private key separately. The link opens the page. The key grants edit, restore and delete access through **Manage page**. Keep the key somewhere private before closing the editor. Tagmoth stores only its hash. If you select **Remember this link on this device**, the browser saves up to eight public URLs and expiry times. You can forget them in **Manage page**.
 
 Run `npm test` from a second terminal with both Workers running. The tests exercise upload limits, private access, concurrent edits, page restoration, deletion, expiry and scheduled cleanup against local D1. The expiry test invokes the regular cleanup handler, which removes expired local records. For public deployments `npm run smoke` uses `APP_ORIGIN` and creates and deletes its own test page.
 
@@ -23,6 +25,7 @@ Run `npm test` from a second terminal with both Workers running. The tests exerc
 
 | Component | Responsibility |
 | --- | --- |
+| [Homepage](src/Landing.tsx) | Example gallery, template previews, AI prompts and publishing guide |
 | [React editor](src/App.tsx) | CodeMirror input, file upload, preview, link controls and version history |
 | [App Worker](workers/app.ts) | Validates 128 KiB UTF-8 documents, issues owner keys, limits writes, schedules cleanup and authorizes edits |
 | [Viewer Worker](workers/viewer.ts) | Reads the live revision on a separate origin, checks expiry at read time, returns a trusted viewer shell and receives reports |
@@ -39,8 +42,8 @@ The [Terraform configuration](infra/main.tf) provisions the two Worker identitie
 2. Configure the standalone GitHub repository with environments `planning` and `production`. Restrict production to `main` and require review for deployments. Set repository variables `TF_CLOUD_ORGANIZATION`, `CLOUDFLARE_ACCOUNT_ID` and `WORKERS_SUBDOMAIN`. The last value is the account subdomain alone, excluding `.workers.dev`.
 3. Supply `TF_STATE_TOKEN` in each environment for the workspace. Give the planning environment a `CLOUDFLARE_READ_TOKEN` with Worker and D1 read permissions. Give production a scoped `CLOUDFLARE_API_TOKEN` with Worker script and D1 edit permissions. Configure credentials in environment secrets.
 4. For a fresh account, Terraform creates the resources on the first approved release. If the account already contains these resources, import them into the workspace first and verify a clean plan. Protect the D1 database throughout.
-5. Set `HOSTING_ENABLED` to `true` and run **Tagmoth** on `main`. Review the plan summary. The production job compares a fresh plan with the reviewed changes before applying that saved plan. It migrates D1, deploys the viewer and app, records Worker versions and runs the smoke test. The editor address follows `https://tagmoth.<subdomain>.workers.dev`.
-6. Open the deployed address from a signed-out browser. Publish the sample, open its link from a second device, update and restore it, then delete the test page. Confirm that the old link returns 404. Use the editor address as the portfolio link.
+5. Set `HOSTING_ENABLED` to `true` and run **Tagmoth** on `main`. Review the plan summary. The production job compares a fresh plan with the reviewed changes before applying that saved plan. It migrates D1, deploys the viewer and app, records Worker versions and runs the smoke test. The homepage address follows `https://tagmoth.<subdomain>.workers.dev`.
+6. Open the deployed address from a signed-out browser. Publish an example, open its link from a second device, update and restore it, then delete the test page. Confirm that the old link returns 404. Use the homepage address as the portfolio link.
 
 Owner pull requests from the same repository can run the authenticated plan. Forks receive credential-free checks. The release workflow attempts to restore prior Worker versions on failure. First deployments have no prior versions. Keep schema changes backward-compatible because reverting a Worker preserves D1 data. There is a separate **Restore** control in page history for user content.
 

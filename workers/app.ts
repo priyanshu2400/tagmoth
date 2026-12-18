@@ -114,8 +114,10 @@ export default {
   async fetch(request: Request, env: Env) {
     const path = new URL(request.url).pathname
     try {
-      if (path === '/' && request.method === 'GET') {
-        const shell = await env.ASSETS.fetch(request)
+      const appRoute = ['/', '/editor', '/manage', '/docs', '/examples'].includes(path)
+      const example = /^\/examples\/(portfolio|invitation|menu|report|resume|alpine-days)$/.test(path)
+      if ((appRoute || example) && request.method === 'GET') {
+        const shell = await env.ASSETS.fetch(new URL('/', request.url))
         return shell.ok ? htmlResponse(shell.body) : shell
       }
       if (path === '/api/pages/config' && request.method === 'GET') return json({ viewer: env.VIEWER_ORIGIN })

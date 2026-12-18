@@ -1,0 +1,32 @@
+import invitation from './example.html?raw'
+import portfolio from './templates/portfolio.html?raw'
+import menu from './templates/menu.html?raw'
+import journal from './templates/journal.html?raw'
+import resume from './templates/resume.html?raw'
+import report from './templates/report.html?raw'
+import alps from './templates/alps.webp?inline'
+import portrait from './templates/maya.webp?inline'
+import pastry from './templates/pastry.webp?inline'
+
+export const templates = [
+  { slug: 'portfolio', title: 'Personal portfolio', html: portfolio.replace('{{image}}', portrait),
+    prompt: 'Design a portfolio for [name], a [role] based in [city]. Include an introduction, two recent projects and a contact line. Use a lilac palette and expressive type.' },
+  { slug: 'invitation', title: 'Event invitation', html: invitation,
+    prompt: 'Make a concert poster for [event] at [venue] on [date and time]. Use warm colors, CSS landscape shapes and bold typography. Include directions in plain text.' },
+  { slug: 'menu', title: 'Café menu', html: menu.replace('{{image}}', pastry),
+    prompt: 'Create a café menu for [name] using [items and prices]. Include opening hours and location. Use a warm cream background and dark green headings.' },
+  { slug: 'report', title: 'Quarterly report', html: report,
+    prompt: 'Turn these figures into a quarterly report with one headline metric, a CSS bar chart with labels and three concise findings. Here is the data: [figures].' },
+  { slug: 'resume', title: 'Digital résumé', html: resume,
+    prompt: 'Create a concise one-page résumé from [experience, education and skills]. Use an editorial layout with thin dividers and a print-friendly style.' },
+  { slug: 'alpine-days', title: 'Travel journal', html: journal.replace('{{image}}', alps),
+    prompt: 'Create a travel journal for [trip]. Include a cover, an itinerary and practical notes. Use warm sunset colors and hand-crafted CSS shapes.' },
+]
+
+export function findTemplate(slug: string | null) {
+  return templates.find(template => template.slug === slug)
+}
+
+export function promptFor(template: typeof templates[number]) {
+  return template.prompt + ' Return only a single responsive HTML document under 128 KiB. Embed the CSS in a style tag. Use system fonts, static HTML and CSS only. Avoid scripts, forms, links, external files, SVG and remote images.'
+}

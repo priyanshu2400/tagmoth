@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { EditorView, keymap, lineNumbers, drawSelection } from '@codemirror/view'
+import { EditorView, keymap, lineNumbers, drawSelection, placeholder } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { html } from '@codemirror/lang-html'
 import { syntaxHighlighting, HighlightStyle } from '@codemirror/language'
@@ -23,6 +23,7 @@ export function Editor({ source, onEdit }: { source: string; onEdit: (v: string)
       doc: source,
       extensions: [
         html(), lineNumbers(), history(), drawSelection(),
+        placeholder('Paste your HTML here…'),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         syntaxHighlighting(colors),
         EditorView.contentAttributes.of({ 'aria-label': 'HTML source', spellcheck: 'false' }),

@@ -1,16 +1,28 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowUpRight, Check, ChevronDown, CircleHelp, ClipboardPaste, Clock3, CodeXml,
-  Copy, Expand, FileCode2, KeyRound, Monitor, RefreshCcw, Send, ShieldCheck,
+  Copy, Download, Expand, LayoutGrid, KeyRound, Monitor, RefreshCcw, Send, ShieldCheck,
   Smartphone, Trash2, Upload, X, Eye, Minimize2, Plus,
 } from 'lucide-react'
-import sample from './example.html?raw'
+import { findTemplate, templates } from './templates'
+import { RecentLinks, RememberLink, forgetLink } from './Recent'
 import { maxBytes, type Lifetime } from './limits'
 import { api, type Page, type History } from './api'
 import { Editor } from './Editor'
 import Frame from './Frame'
 
+const QRCode = lazy(() => import('qrcode.react').then(module => ({ default: module.QRCodeSVG })))
 const bytes = (text: string) => new TextEncoder().encode(text).length
+const initial = findTemplate(new URLSearchParams(location.search).get('template'))
+const initialModal = location.pathname === '/manage' ? 'manage' : null
+
+function download(source: string, fileName: string) {
+  const link = document.createElement('a')
+  link.download = fileName
+  link.href = URL.createObjectURL(new Blob([source], { type: 'text/html;charset=utf-8' }))
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
 const formatTime = (epoch: number) => new Date(epoch * 1000).toLocaleString(undefined, {
   dateStyle: 'medium', timeStyle: 'short',
 })
@@ -44,14 +56,14 @@ function CopyButton({ label, value }: { label: string; value: string }) {
 }
 
 export default function App() {
-  const [source, setSource] = useState(sample)
-  const [preview, setPreview] = useState(sample)
-  const [fileName, setFileName] = useState('index.html')
+  const [source, setSource] = useState(initial?.html ?? '')
+  const [preview, setPreview] = useState(initial?.html ?? '')
+  const [fileName, setFileName] = useState(initial ? initial.slug + '.html' : 'index.html')
   const [ttl, setTTL] = useState<Lifetime>('24h')
   const [mobile, setMobile] = useState(false)
   const [expanded, setExpanded] = useState(false)
-  const [showOutput, setShowOutput] = useState(false)
-  const [modal, setModal] = useState<'manage' | 'help' | 'published' | 'delete' | 'versions' | null>(null)
+  const [showOutput, setShowOutput] = useState(!!initial)
+  const [modal, setModal] = useState<'manage' | 'help' | 'published' | 'delete' | 'versions' | 'templates' | null>(initialModal)
   const [page, setPage] = useState<Page>()
   const [history, setHistory] = useState<History>()
   const [key, setKey] = useState('')
@@ -78,6 +90,7 @@ export default function App() {
 
   function close() {
     if (busy) return
+    if (location.pathname === '/manage') window.history.replaceState(null, '', '/editor')
     setKey('')
     setMessage('')
     setModal(null)
@@ -139,6 +152,7 @@ export default function App() {
   function reset() {
     setPage(undefined)
     setHistory(undefined)
+    window.history.replaceState(null, '', '/editor')
     replace('')
     setModal(null)
   }
@@ -149,7 +163,7 @@ export default function App() {
 
   return <div className="shell">
     <header className="top">
-      <div className="brand"><img src="/mark.svg" alt="" />Tagmoth</div>
+      <a className="brand" href="/"><img src="/mark.svg" alt="" />Tagmoth</a>
       <nav>
         {page && <button onClick={() => setModal('published')}><KeyRound />Link & key</button>}
         {page ? <button onClick={() => {
@@ -174,7 +188,7 @@ export default function App() {
             if (!text) throw new Error('Paste directly into the source editor with Ctrl+V or ⌘V.')
             replace(text)
           })}><ClipboardPaste />Paste</button>
-          {page ? badge : <button onClick={() => replace(sample)}><FileCode2 />Example</button>}
+          {page ? badge : <button onClick={() => setModal('templates')}><LayoutGrid />Templates</button>}
         </div>
         <div className="group publish">
           {page ? <button onClick={() => setModal('delete')}><Trash2 />Delete</button> :
@@ -199,6 +213,7 @@ export default function App() {
         <section className="panel input">
           <div className="panel-head">
             <h2><CodeXml />{fileName}</h2>
+            <button title="Download HTML" aria-label="Download HTML" disabled={!source} onClick={() => download(source, fileName)}><Download /></button>
             <CopyButton value={source} label="Copy HTML" />
             <button title="Clear editor" aria-label="Clear editor" onClick={() => replace('')}><Trash2 /></button>
           </div>
@@ -217,12 +232,28 @@ export default function App() {
               onClick={() => setExpanded(!expanded)}>{expanded ? <Minimize2 /> : <Expand />}</button>
           </div>
           <div className={`canvas ${mobile ? 'phone' : ''}`}>
-            {preview.trim() ? <Frame source={preview} /> : <p>{oversized ? 'HTML exceeds 128 KiB' : 'Add HTML to preview your page'}</p>}
+            {preview.trim() ? <Frame source={preview} /> : oversized ? <p>HTML exceeds 128 KiB</p> :
+              <div className="empty-preview">
+                <CodeXml /><h3>Preview your page</h3>
+                <p>Drop an HTML file here or paste code into the editor.</p>
+                <button className="outline" onClick={() => setModal('templates')}><LayoutGrid />Choose a template</button>
+              </div>}
           </div>
         </section>
       </div>
       <footer className="foot"><ShieldCheck />Sandboxed preview <span>·</span> Scripts, forms and external resources are blocked.</footer>
     </main>
+    {modal === 'templates' && <Modal title="Choose a template" close={close}>
+      {source && <p>Selecting a template replaces the current code. You can undo the change in the editor.</p>}
+      <div className="template-picker">
+        {templates.map(template => <button key={template.slug} onClick={() => {
+          replace(template.html, template.slug + '.html')
+          window.history.replaceState(null, '', '/editor?template=' + template.slug)
+          setShowOutput(true)
+          close()
+        }}>{template.title} <ArrowUpRight /></button>)}
+      </div>
+    </Modal>}
     {modal === 'help' && <Modal title="How Tagmoth works" close={close}>
       <p>Drop in one HTML file, paste your code or edit the example. Embedded styles and inline images work. Scripts, forms, links and external resources are disabled.</p>
       <p>Choose an expiry and publish. Anyone with the public link can view the page. Keep the private key to change or remove it from Manage page.</p>
@@ -243,11 +274,18 @@ export default function App() {
         {error}
         <button className="primary" disabled={busy}>Open page</button>
       </form>
+      <RecentLinks />
     </Modal>}
     {modal === 'published' && page && <Modal title={local ? 'Local preview published' : 'Your page is live'} close={close}>
-      <p>{local ? 'This link works on this computer while Tagmoth is running.' : 'Anyone with the link can view this page.'} Expires {formatTime(page.expires)}.</p>
+      <div className="sharing">
+        {!local && <Suspense fallback={null}>
+          <QRCode value={page.url} size={108} marginSize={4} title="Scan to open the public page" />
+        </Suspense>}
+        <p>{local ? 'This link works on this computer while Tagmoth is running.' : 'Scan the QR code or share the link with anyone.'} Expires {formatTime(page.expires)}.</p>
+      </div>
       <label>{local ? 'Local link' : 'Public link'}<div className="copyrow"><input readOnly value={page.url} onFocus={e => e.target.select()} />
         <CopyButton label="Copy page link" value={page.url} /></div></label>
+      <RememberLink page={page} />
       <label>Private key<div className="copyrow"><input type="password" readOnly value={page.id + '.' + page.token} />
         <CopyButton label="Copy private key" value={page.id + '.' + page.token} /></div></label>
       <p>Save this key privately before leaving. You’ll need it to edit, restore or delete the page.</p>
@@ -271,6 +309,7 @@ export default function App() {
       {error}
       <button className="primary remove" disabled={busy} onClick={() => run(async () => {
         await api('/' + page.id, 'DELETE', page)
+        forgetLink(page.url)
         reset()
       })}>Delete page</button>
     </Modal>}
