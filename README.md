@@ -1,5 +1,7 @@
 # Tagmoth
 
+[Open the live editor](https://tagmoth.priyanshujha024.workers.dev/) · [Build and test runs](https://github.com/priyanshu2400/tagmoth/actions)
+
 Publish a single HTML file, share a temporary link, and update or restore the page at that same URL. Try the built-in **Sundown Sessions** invitation without creating an account.
 
 ## Run locally

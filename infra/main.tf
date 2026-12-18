@@ -25,6 +25,9 @@ variable "account_id" {
 resource "cloudflare_d1_database" "pages" {
   account_id = var.account_id
   name       = "tagmoth"
+  read_replication = {
+    mode = "disabled"
+  }
 
   lifecycle {
     prevent_destroy = true
@@ -36,6 +39,11 @@ resource "cloudflare_worker" "service" {
   for_each   = toset(["tagmoth", "tagmoth-pages"])
   account_id = var.account_id
   name       = each.key
+
+  lifecycle {
+    # Wrangler publishes the workers.dev routes with the first working versions.
+    ignore_changes = [subdomain]
+  }
 }
 
 output "database_id" {

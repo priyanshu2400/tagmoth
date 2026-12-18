@@ -1,6 +1,6 @@
 # Tagmoth
 
-**Implementation status** — The local editor, viewer, D1 storage and revision history are working. Terraform and the workflow passed local checks. Public deployment and hosted release verification require connected accounts. See [setup instructions](README.md).
+**Implementation status** — The [live editor](https://tagmoth.priyanshujha024.workers.dev/) and viewer run on Cloudflare Workers with D1. Terraform provisioned the three resources. The public smoke test verified publishing, concurrent edits, rollback and deletion. See [setup instructions](README.md).
 
 **Goal** — A visitor can paste HTML or upload one file, preview it, publish it and open the resulting link on another device. The link works while the publisher's laptop is off. The publisher can remove the page before it expires.
 
@@ -39,7 +39,7 @@
 
 - [x] Store public IDs, hashed keys, expiry and the active revision on pages. Store HTML and creation times on revisions. Index expiry and check it on every read.
 - [x] Run hourly cleanup in bounded batches using a Cron Trigger. Reject new uploads before storage is full and keep reads and deletes available. Track stored bytes, including revisions once introduced.
-- [ ] Provision the live database and Worker identities with Terraform. Run Wrangler migrations, deploy both Workers and verify their public URLs. Use the **editor URL** on the résumé.
+- [x] Provision the live database and Worker identities with Terraform. Run Wrangler migrations, deploy both Workers and verify their public URLs.
 
 ### Public demo acceptance test · 3–5 hours
 
@@ -53,8 +53,9 @@
 ### Terraform adoption · 3–4 hours
 
 - [ ] Create `infra/` with a pinned Cloudflare provider, committed dependency lock file and remote state with locking in HCP Terraform Free. Keep state files, plans and credentials out of Git.
-- [ ] For an existing deployment, import the D1 database and both Worker identities. On a new account, review the plan to create all three resources. Terraform owns infrastructure and Wrangler manages releases.
-- [ ] Verify a follow-up plan shows zero changes. Verify the database ID and an existing page survive the next deployment.
+- [x] Review the plan to create all three resources. Terraform owns infrastructure and Wrangler manages releases.
+- [x] Verify a follow-up plan shows zero changes after publishing.
+- [ ] Verify the database ID and an existing page survive the next deployment.
 
 ### GitHub Actions · 2–3 hours
 
