@@ -1,5 +1,6 @@
 import { lifetimes, maxBytes, maxSizeLabel, type Lifetime } from '../src/limits'
 import { assets, htmlResponse, reply, type Env } from './common'
+import { sandboxResponse } from './sandbox'
 
 function json(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -23,7 +24,12 @@ async function allowWrite(request: Request, db: D1Database) {
   return Boolean(row)
 }
 
-async function readHtml(request: Request) {
+async function readRevision(request: Request) {
+  const modes = new URL(request.url).searchParams.getAll('mode')
+  const mode = modes[0] ?? 'static'
+  if (modes.length > 1 || (mode !== 'static' && mode !== 'interactive')) {
+    return reply('Choose static or interactive mode.', 400)
+  }
   if (request.headers.get('Content-Type')?.split(';')[0] !== 'text/html' || !request.body) {
     return reply('Send a single HTML document.', 415)
   }
@@ -54,7 +60,7 @@ async function readHtml(request: Request) {
   }
   try {
     const html = new TextDecoder('utf-8', { fatal: true }).decode(data)
-    return html.trim() ? html : reply('Add some HTML before publishing.', 400)
+    return html.trim() ? { html, mode } : reply('Add some HTML before publishing.', 400)
   } catch {
     return reply('Choose a UTF-8 document.', 400)
   }
@@ -63,8 +69,8 @@ async function readHtml(request: Request) {
 async function create(request: Request, env: Env) {
   const ttl = new URL(request.url).searchParams.get('ttl') ?? '24h'
   if (!Object.hasOwn(lifetimes, ttl)) return reply('Choose an available expiry.', 400)
-  const html = await readHtml(request)
-  if (html instanceof Response) return html
+  const revision = await readRevision(request)
+  if (revision instanceof Response) return revision
   if (!await allowWrite(request, env.DB)) return reply('Upload limit reached. Try again in ten minutes.', 429)
 
   const id = hex(crypto.getRandomValues(new Uint8Array(16)))
@@ -73,7 +79,7 @@ async function create(request: Request, env: Env) {
   await env.DB.batch([
     env.DB.prepare('INSERT INTO pages(id, owner_hash, expires) VALUES (?, ?, ?)')
       .bind(id, await digest(token), expires),
-    env.DB.prepare('INSERT INTO revisions(page, version, html) VALUES (?, 1, ?)').bind(id, html),
+    env.DB.prepare('INSERT INTO revisions(page, version, html, mode) VALUES (?, 1, ?, ?)').bind(id, revision.html, revision.mode),
   ])
   return json({ id, token, expires, url: env.VIEWER_ORIGIN + '/p/' + id }, 201)
 }
@@ -90,7 +96,7 @@ async function manage(request: Request, env: Env, id: string) {
 
   if (request.method === 'GET') {
     // Return metadata for every version but only transfer one document.
-    const { results } = await db.prepare(`SELECT version, created,
+    const { results } = await db.prepare(`SELECT version, created, mode,
       CASE WHEN version = ? THEN html END AS html FROM revisions
       WHERE page = ? ORDER BY version DESC`).bind(page.active, id).all()
     return json({ ...page, revisions: results })
@@ -105,14 +111,14 @@ async function manage(request: Request, env: Env, id: string) {
   if (request.method === 'PUT') {
     // Version 5 implies a full history. Keep the SQL guard for restores and races.
     if (page.active === 5) return reply('Five-version limit reached.', 409)
-    const html = await readHtml(request)
-    if (html instanceof Response) return html
+    const revision = await readRevision(request)
+    if (revision instanceof Response) return revision
     if (!await allowWrite(request, db)) return reply('Upload limit reached. Try again in ten minutes.', 429)
-    const inserted = await db.prepare(`INSERT INTO revisions(page, version, html)
-      SELECT id, (SELECT max(version)+1 FROM revisions WHERE page = ?), ? FROM pages
+    const inserted = await db.prepare(`INSERT INTO revisions(page, version, html, mode)
+      SELECT id, (SELECT max(version)+1 FROM revisions WHERE page = ?), ?, ? FROM pages
       WHERE id = ? AND generation = ? AND expires > unixepoch()
       AND (SELECT count(*) FROM revisions WHERE page = ?) < 5 RETURNING version`)
-      .bind(id, html, id, page.generation, id).first()
+      .bind(id, revision.html, revision.mode, id, page.generation, id).first()
     if (!inserted) return reply('Five-version limit reached or page changed. Reopen the page to check.', 409)
   } else if (request.method === 'PATCH') {
     const target = Number(new URL(request.url).searchParams.get('version'))
@@ -128,13 +134,14 @@ async function manage(request: Request, env: Env, id: string) {
 
 export default {
   async fetch(request: Request, env: Env) {
-    const path = new URL(request.url).pathname
+    const { pathname: path, origin } = new URL(request.url)
     try {
+      if (path === '/sandbox' && request.method === 'GET') return sandboxResponse()
       const appRoute = ['/', '/editor', '/manage', '/docs', '/examples'].includes(path)
-      const example = /^\/examples\/(portfolio|invitation|menu|report|resume|alpine-days)$/.test(path)
+      const example = /^\/examples\/(portfolio|invitation|menu|report|resume|alpine-days|palette)$/.test(path)
       if ((appRoute || example) && request.method === 'GET') {
         const shell = await env.ASSETS.fetch(new URL('/', request.url))
-        return shell.ok ? htmlResponse(shell.body) : shell
+        return shell.ok ? htmlResponse(shell.body, origin) : shell
       }
       if (path === '/api/pages/config' && request.method === 'GET') return json({ viewer: env.VIEWER_ORIGIN })
       if (path === '/api/pages' && request.method === 'POST') return await create(request, env)

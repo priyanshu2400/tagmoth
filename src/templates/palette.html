@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Color study</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f7f5ef; color: #201f25; font-family: Arial, sans-serif }
+    main { width: min(90%, 1000px); margin: auto; min-height: 100vh; display: grid; align-content: center; gap: 4vh; padding: 6vh 0 }
+    header, footer { display: flex; justify-content: space-between; align-items: center; gap: 10px }
+    h1 { font: 500 min(10vw, 14vh)/1 Georgia, serif; letter-spacing: -.075em; margin: 0 }
+    small { font: bold clamp(12px, 2vw, 24px) monospace }
+    section { display: flex; height: clamp(145px, 43vh, 490px); gap: 4px }
+    section div { flex: 1; border-radius: 8px; position: relative }
+    span { position: absolute; left: 50%; transform: translateX(-50%); bottom: 7%; border-radius: 20px; padding: .45em .7em; background: #fff; font: clamp(10px, 1.8vw, 16px) monospace }
+    button { background: #201f25; color: white; border: none; border-radius: 30px; padding: .85em 1.45em; font: bold clamp(14px, 2.2vw, 18px) Arial; cursor: pointer }
+    button:hover { background: #5541be }
+    p { font-size: clamp(13px, 2vw, 18px); margin: 0 }
+    @media(max-width: 490px) {
+      section { flex-direction: column; height: 52vh }
+      span { left: 14px; bottom: 50%; transform: translateY(50%); font-size: 13px }
+      footer { flex-wrap: wrap }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header><h1>Color <em>study</em></h1><small id="issue">No. 01</small></header>
+    <section aria-live="polite">
+      <div style="background:#432798"><span>#432798</span></div>
+      <div style="background:#9175EF"><span>#9175EF</span></div>
+      <div style="background:#FF765B"><span>#FF765B</span></div>
+      <div style="background:#FFB83D"><span>#FFB83D</span></div>
+      <div style="background:#FFDFA3"><span>#FFDFA3</span></div>
+    </section>
+    <footer><p>Five shades for your next design.</p><button>New palette ↻</button></footer>
+  </main>
+  <script>
+    let issue = 1
+    document.querySelector('button').addEventListener('click', () => {
+      issue++
+      document.getElementById('issue').textContent = 'No. ' + String(issue).padStart(2, '0')
+      const hue = Math.random() * 360
+      document.querySelectorAll('section div').forEach((swatch, i) => {
+        const angle = (hue + [0, 20, 145, 165, 185][i]) * Math.PI / 180
+        const center = [85, 135, 145, 176, 211][i]
+        const amplitude = [70, 98, 100, 76, 41][i]
+        const channels = [0, -2, 2].map(offset => Math.round(center + amplitude * Math.cos(angle + offset)))
+        const hex = '#' + channels.map(n => n.toString(16).padStart(2, '0')).join('').toUpperCase()
+        swatch.style.backgroundColor = hex
+        swatch.querySelector('span').textContent = hex
+      })
+    })
+  </script>
+</body>
+</html>

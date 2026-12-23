@@ -4,6 +4,7 @@ import {
   Eye, FileUp, KeyRound, Link2, Menu, MousePointer2, Sparkles, X,
 } from 'lucide-react'
 import Frame from './Frame'
+import { InteractivePage } from './Interactive'
 import { maxSizeLabel } from './limits'
 import { findTemplate, promptFor, templates } from './templates'
 import './landing.css'
@@ -69,7 +70,7 @@ function Hero() {
   return <section className="hero wrap">
     <div className="intro">
       <h1>Turn HTML into<br />a <em>live link.</em></h1>
-      <p>Paste HTML from your AI chat or upload a file. Preview your page and share it in seconds.</p>
+      <p>Paste HTML from your AI chat or upload a file. Share a static page or an interactive JavaScript demo in seconds.</p>
       <div className="actions">
         <a href="/editor" className="cta purple">Start publishing <ArrowRight /></a>
         <a href="#gallery" className="explore">See examples <ArrowDown /></a>
@@ -91,6 +92,7 @@ function Gallery({ all }: { all: boolean }) {
         <article key={template.slug}>
           <a className="thumbnail miniature" href={'/examples/' + template.slug} aria-label={'Preview ' + template.title}>
             <div inert><Frame source={template.html} /></div>
+            {template.interactive && <b className="js-badge">Interactive</b>}
             <span><Eye /> Preview</span>
           </a>
           <div className="caption">
@@ -108,7 +110,7 @@ function How() {
     <h2>How it works</h2>
     <div className="steps">
       <div><FileUp /><h3>Bring your HTML</h3><p>Paste a snippet, drop in a single HTML file up to {maxSizeLabel}, or customize an example.</p></div>
-      <div><CodeXml /><h3>Make it yours</h3><p>Edit the code and check the desktop or phone preview. Use embedded CSS and inline images.</p></div>
+      <div><CodeXml /><h3>Make it yours</h3><p>Preview on desktop or phone. For inline JavaScript, choose Interactive and press Run preview.</p></div>
       <div><Clock3 /><h3>Choose how long to share</h3><p>Publish for an hour, a day or a week. Save your private key to update, restore or delete the page.</p></div>
     </div>
   </section>
@@ -138,7 +140,10 @@ function Guide() {
   return <section className="guide wrap" id="guide">
     <h2>Quick answers</h2>
     <details><summary>What can I publish?</summary>
-      <p>One UTF-8 HTML file up to {maxSizeLabel}, with inline CSS, system fonts and embedded data images. The sandbox blocks JavaScript, forms, navigation and external resources. Use the preview to check your design.</p>
+      <p>One UTF-8 HTML file up to {maxSizeLabel}, with inline CSS, system fonts and embedded images. Scripts are off by default. Choose Interactive for inline JavaScript. Visitors decide when to run it.</p>
+    </details>
+    <details><summary>What can interactive pages do?</summary>
+      <p>Use buttons, sliders, calculators and canvas graphics. The sandbox blocks external scripts, API calls, form submissions and pop-ups. Only run code you trust. Never enter sensitive details. Stop resets the page. If a script freezes the tab, close it.</p>
     </details>
     <details><summary>Who can see my page?</summary>
       <p>Anyone with the link can view the page and its HTML, including comments. Keep personal information and secrets out of uploads. The link expires after the period you choose.</p>
@@ -178,7 +183,7 @@ export default function Landing() {
       <strong>{example.title}</strong>
       <a className="cta purple" href={'/editor?template=' + example.slug}>Use template <ArrowUpRight /></a>
     </div>
-    <Frame source={example.html} />
+    {example.interactive ? <InteractivePage source={example.html} /> : <Frame source={example.html} />}
   </main>
 
   return <div className={'landing' + (path === '/' ? ' home' : ' inner')}>

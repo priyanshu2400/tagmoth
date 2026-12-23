@@ -6,7 +6,8 @@ import {
 } from 'lucide-react'
 import { findTemplate, templates } from './templates'
 import { RecentLinks, RememberLink, forgetLink } from './Recent'
-import { maxBytes, maxSizeLabel, type Lifetime } from './limits'
+import { maxBytes, maxSizeLabel, type Lifetime, type PageMode } from './limits'
+import { InteractiveFrame, RunButton } from './Interactive'
 import { api, type Page, type History } from './api'
 import { Editor } from './Editor'
 import Frame from './Frame'
@@ -58,6 +59,9 @@ function CopyButton({ label, value }: { label: string; value: string }) {
 export default function App() {
   const [source, setSource] = useState(initial?.html ?? '')
   const [preview, setPreview] = useState(initial?.html ?? '')
+  const [mode, setMode] = useState<PageMode>(initial?.interactive ? 'interactive' : 'static')
+  const [running, setRunning] = useState(false)
+  const hasScript = useMemo(() => /<script\b|\son[a-z]+\s*=/i.test(source), [source])
   const [fileName, setFileName] = useState(initial ? initial.slug + '.html' : 'index.html')
   const [ttl, setTTL] = useState<Lifetime>('24h')
   const [mobile, setMobile] = useState(false)
@@ -109,10 +113,16 @@ export default function App() {
     }
   }
 
-  function replace(text: string, name = 'index.html') {
+  function edit(text: string) {
+    setRunning(false)
+    setSource(text)
+  }
+
+  function replace(text: string, name = 'index.html', nextMode: PageMode = 'static') {
     if (bytes(text) > maxBytes) throw new Error(`Choose HTML up to ${maxSizeLabel}.`)
     setFileName(name)
-    setSource(text)
+    edit(text)
+    setMode(nextMode)
     setShowOutput(false)
     setMessage('')
   }
@@ -132,20 +142,21 @@ export default function App() {
     if (!active?.html) throw new Error('Could not load the current version. Please try again.')
     setPage({ ...owner, expires: data.expires })
     setHistory(data)
-    replace(active.html)
+    replace(active.html, 'index.html', active.mode ?? 'static')
     setKey('')
   }
 
   function publish() {
+    setRunning(false)
     run(async () => {
       if (page && history) {
-        await api('/' + page.id, 'PUT', page, source, history.generation)
+        await api('/' + page.id + '?mode=' + mode, 'PUT', page, source, history.generation)
         await load(page)
       } else {
-        const created = await api<Page>('?ttl=' + ttl, 'POST', undefined, source)
+        const created = await api<Page>('?ttl=' + ttl + '&mode=' + mode, 'POST', undefined, source)
         setPage(created)
         setHistory({ active: 1, generation: 1, expires: created.expires,
-          revisions: [{ version: 1, created: Date.now() / 1000, html: source }] })
+          revisions: [{ version: 1, created: Date.now() / 1000, html: source, mode }] })
       }
       setModal('published')
     })
@@ -207,8 +218,19 @@ export default function App() {
         </div>
       </div>
       {!modal && error}
+      <div className="mode-row">
+        <div className="mode-picker" role="group" aria-label="Publishing mode">
+          {(['static', 'interactive'] as const).map(option =>
+            <button key={option} aria-pressed={mode === option} disabled={busy}
+              onClick={() => { setMode(option); setRunning(false) }}>
+              {option === 'static' ? 'Static' : 'Interactive'}
+            </button>)}
+        </div>
+        <span role="status">{mode === 'interactive' ? 'Visitors choose when to run inline JavaScript.' :
+          hasScript ? 'JavaScript detected. Choose Interactive to enable it.' : 'Scripts are off. Choose Interactive for JavaScript.'}</span>
+      </div>
       <div className="switcher">
-        <button aria-pressed={!showOutput} onClick={() => setShowOutput(false)}><CodeXml />Code</button>
+        <button aria-pressed={!showOutput} onClick={() => { setRunning(false); setShowOutput(false) }}><CodeXml />Code</button>
         <button aria-pressed={showOutput} onClick={() => setShowOutput(true)}><Eye />Preview</button>
       </div>
       <div className={`panels ${showOutput ? 'show-output' : ''}`}>
@@ -219,7 +241,7 @@ export default function App() {
             <CopyButton value={source} label="Copy HTML" />
             <button title="Clear editor" aria-label="Clear editor" onClick={() => replace('')}><Trash2 /></button>
           </div>
-          <Editor source={source} onEdit={setSource} />
+          <Editor source={source} onEdit={edit} />
           <div className="status"><span>HTML</span><span className={oversized ? 'danger' : ''}>
             {oversized ? `${(size - maxBytes).toLocaleString()} ${size - maxBytes === 1 ? 'byte' : 'bytes'} over ${maxSizeLabel}` :
               `${(size / 1024).toFixed(1)} KiB / ${maxSizeLabel}`}</span></div>
@@ -234,8 +256,12 @@ export default function App() {
             <button title={expanded ? 'Exit full screen' : 'Full screen'} aria-label={expanded ? 'Exit full screen' : 'Full screen'}
               onClick={() => setExpanded(!expanded)}>{expanded ? <Minimize2 /> : <Expand />}</button>
           </div>
+          {mode === 'interactive' && !oversized && source.trim() && <div className="run-strip">
+            <span>{running ? 'Editing stops this run.' : 'Only run code you trust.'}</span>
+            <RunButton preview running={running} toggle={() => setRunning(!running)} />
+          </div>}
           <div className={`canvas ${mobile ? 'phone' : ''}`}>
-            {oversized ? <p>HTML exceeds {maxSizeLabel}</p> : preview.trim() ? <Frame source={preview} /> :
+            {oversized ? <p>HTML exceeds {maxSizeLabel}</p> : running ? <InteractiveFrame source={source} /> : preview.trim() ? <Frame source={preview} /> :
               <div className="empty-preview">
                 <CodeXml /><h3>Preview your page</h3>
                 <p>Drop an HTML file here or paste code into the editor.</p>
@@ -244,21 +270,23 @@ export default function App() {
           </div>
         </section>
       </div>
-      <footer className="foot"><ShieldCheck />Sandboxed preview <span>·</span> Scripts, forms and external resources are blocked.</footer>
+      <footer className="foot"><ShieldCheck />Sandboxed preview <span>·</span> External scripts, API calls and form submissions are blocked.</footer>
     </main>
     {modal === 'templates' && <Modal title="Choose a template" close={close}>
       {source && <p>Selecting a template replaces the current code. You can undo the change in the editor.</p>}
       <div className="template-picker">
         {templates.map(template => <button key={template.slug} onClick={() => {
-          replace(template.html, template.slug + '.html')
+          replace(template.html, template.slug + '.html', template.interactive ? 'interactive' : 'static')
           window.history.replaceState(null, '', '/editor?template=' + template.slug)
           setShowOutput(true)
           close()
-        }}>{template.title} <ArrowUpRight /></button>)}
+        }}>{template.title}{template.interactive ? ' · Interactive' : ''} <ArrowUpRight /></button>)}
       </div>
     </Modal>}
     {modal === 'help' && <Modal title="How Tagmoth works" close={close}>
-      <p>Drop in one HTML file, paste your code or edit the example. Embedded styles and inline images work. Scripts, forms, links and external resources are disabled.</p>
+      <p>Drop in one HTML file, paste your code or choose a template. Use embedded styles and inline images. Static mode disables scripts.</p>
+      <p>Choose Interactive for inline JavaScript and select Run preview. Edits stop the preview. Visitors decide when to run the page. External scripts, API calls and form submissions are blocked.</p>
+      <p>Downloads contain the original HTML. Opening a downloaded file runs it outside the Tagmoth sandbox.</p>
       <p>Choose an expiry and publish. Anyone with the public link can view the page. Keep the private key to change or remove it from Manage page.</p>
       <p>Save up to five versions at the same link. Restoring an earlier version keeps the original expiry.</p>
     </Modal>}
@@ -289,6 +317,8 @@ export default function App() {
       <label>{local ? 'Local link' : 'Public link'}<div className="copyrow"><input readOnly value={page.url} onFocus={e => e.target.select()} />
         <CopyButton label="Copy page link" value={page.url} /></div></label>
       <RememberLink page={page} />
+      <p>{history?.revisions.find(item => item.version === history.active)?.mode === 'interactive'
+        ? 'Visitors must choose Run interactive page to start JavaScript.' : 'Published in static mode. Scripts stay off.'}</p>
       <label>Private key<div className="copyrow"><input type="password" readOnly value={page.id + '.' + page.token} />
         <CopyButton label="Copy private key" value={page.id + '.' + page.token} /></div></label>
       <p>Save this key privately before leaving. You’ll need it to edit, restore or delete the page.</p>
@@ -297,7 +327,7 @@ export default function App() {
     {modal === 'versions' && page && history && <Modal title="Page history" close={close}>
       <p>{history.revisions.length} of 5 versions saved. Expires {formatTime(page.expires)}.</p>
       {history.revisions.map(item => <div className="version" key={item.version}>
-        <strong>v{item.version}</strong> {formatTime(item.created)}
+        <strong>v{item.version}</strong> <span>{formatTime(item.created)}<br />{item.mode === 'interactive' ? 'Interactive' : 'Static'}</span>
         {item.version === history.active ? <b>Live</b> :
           <button className="outline" disabled={busy} onClick={() => run(async () => {
             await api('/' + page.id + '?version=' + item.version, 'PATCH', page, undefined, history.generation)

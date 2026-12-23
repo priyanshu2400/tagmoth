@@ -27,6 +27,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npx playwright install --with-deps chromium --only-shell
       - name: Build, migrate and exercise both local Workers
         run: |
           npm start > "$RUNNER_TEMP/tagmoth.log" 2>&1 &
@@ -35,6 +36,7 @@ jobs:
               "http://127.0.0.1:$port/mark.svg" -o /dev/null || { cat "$RUNNER_TEMP/tagmoth.log"; exit 1; }
           done
           npm test
+          npm run test:browser
       - name: Check deployment bundles
         env:
           WORKERS_SUBDOMAIN: test

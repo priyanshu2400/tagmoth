@@ -1,4 +1,5 @@
 import invitation from './example.html?raw'
+import palette from './templates/palette.html?raw'
 import { maxSizeLabel } from './limits'
 import portfolio from './templates/portfolio.html?raw'
 import menu from './templates/menu.html?raw'
@@ -14,6 +15,8 @@ export const templates = [
     prompt: 'Design a portfolio for [name], a [role] based in [city]. Include an introduction, two recent projects and a contact line. Use a lilac palette and expressive type.' },
   { slug: 'invitation', title: 'Event invitation', html: invitation,
     prompt: 'Make a concert poster for [event] at [venue] on [date and time]. Use warm colors, CSS landscape shapes and bold typography. Include directions in plain text.' },
+  { slug: 'palette', title: 'Color palette', html: palette, interactive: true,
+    prompt: 'Create a color palette generator inspired by [theme]. Show five swatches and hex values with a button to generate another palette.' },
   { slug: 'menu', title: 'Café menu', html: menu.replace('{{image}}', pastry),
     prompt: 'Create a café menu for [name] using [items and prices]. Include opening hours and location. Use a warm cream background and dark green headings.' },
   { slug: 'report', title: 'Quarterly report', html: report,
@@ -29,5 +32,8 @@ export function findTemplate(slug: string | null) {
 }
 
 export function promptFor(template: typeof templates[number]) {
-  return template.prompt + ` Return only a single responsive HTML document up to ${maxSizeLabel}. Embed the CSS in a style tag. Use system fonts, static HTML and CSS only. Avoid scripts, forms, links, external files, SVG and remote images.`
+  const mode = template.interactive
+    ? 'Use inline JavaScript for local interactions. Avoid storage, API calls and imports.'
+    : 'Use static HTML and CSS only, without scripts.'
+  return template.prompt + ` Return only a single responsive HTML document up to ${maxSizeLabel}. Embed the CSS in a style tag. Use system fonts. ${mode} Avoid forms, links, external files, SVG and remote images.`
 }

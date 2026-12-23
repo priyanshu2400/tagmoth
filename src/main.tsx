@@ -2,9 +2,11 @@ import { createRoot } from 'react-dom/client'
 import { useState } from 'react'
 import { Flag } from 'lucide-react'
 import Frame from './Frame'
+import { InteractivePage } from './Interactive'
+import type { PageMode } from './limits'
 import './styles.css'
 
-function Viewer({ html }: { html: string }) {
+function Viewer({ html, mode }: { html: string; mode?: PageMode }) {
   const [report, setReport] = useState('Report page')
   async function reportPage() {
     if (!confirm('Report this page for review?')) return
@@ -21,7 +23,7 @@ function Viewer({ html }: { html: string }) {
       <span>User-published page</span>
       <button onClick={reportPage} disabled={report === 'Report received'}><Flag />{report}</button>
     </header>
-    <Frame source={html} />
+    {mode === 'interactive' ? <InteractivePage source={html} /> : <Frame source={html} />}
   </main>
 }
 

@@ -1,8 +1,10 @@
 import { assets, htmlResponse, type Env } from './common'
+import { sandboxResponse } from './sandbox'
 
 export default {
   async fetch(request: Request, env: Env) {
     const url = new URL(request.url)
+    if (url.pathname === '/sandbox' && request.method === 'GET') return sandboxResponse()
     const match = url.pathname.match(/^\/p\/([a-f0-9]{32})$/)
     if (!match) return assets(request, env)
     const id = match[1]
@@ -11,7 +13,7 @@ export default {
       return new Response(null, { status: 204 })
     }
     if (request.method !== 'GET') return new Response(null, { status: 405 })
-    const page = await env.DB.prepare(`SELECT html, expires FROM pages JOIN revisions
+    const page = await env.DB.prepare(`SELECT html, expires, mode FROM pages JOIN revisions
       ON id = page AND active = version WHERE id = ? AND expires > unixepoch()`)
       .bind(id).first()
     if (!page) {
@@ -25,6 +27,6 @@ export default {
     const payload = JSON.stringify(page).replaceAll('<', '\\u003c')
     const body = (await shell.text()).replace('<body>', () =>
       `<body><script id="shared-page" type="application/json">${payload}</script>`)
-    return htmlResponse(body)
+    return htmlResponse(body, url.origin)
   },
 }

@@ -177,6 +177,7 @@
 .landing .thumbnail { display: block; border-radius: 17px; box-shadow: 0 0 0 1px #26194812; transition: transform .2s }
 .thumbnail:hover { transform: translateY(-4px) }
 .thumbnail > div { height: 100%; width: 100% }
+.js-badge { position: absolute; right: 10px; bottom: 10px; padding: 5px 11px; color: white; background: var(--purple); border-radius: 20px; font-size: .75rem; font-weight: 580 }
 .thumbnail span {
   position: absolute;
   display: flex;

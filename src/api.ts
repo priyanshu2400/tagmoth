@@ -1,5 +1,7 @@
+import type { PageMode } from './limits'
+
 export type Page = { id: string; token: string; url: string; expires: number }
-export type Revision = { version: number; created: number; html: string | null }
+export type Revision = { version: number; created: number; html: string | null; mode: PageMode }
 export type History = { active: number; generation: number; expires: number; revisions: Revision[] }
 
 export async function api<T>(path: string, method = 'GET', page?: Page, html?: string, generation?: number): Promise<T> {

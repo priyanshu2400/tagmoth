@@ -191,6 +191,24 @@ dialog .primary { margin-top: 20px; width: 100% }
 .viewer header button { margin-left: auto }
 .viewer .brand { font-size: 1.02rem; color: #24242f }
 .viewer .brand img { width: 24px }
+.viewer > iframe, .expanded-example > iframe { flex: 1; min-height: 0 }
+.mode-row, .mode-picker, .run-strip, .run-strip span { display: flex; align-items: center; gap: 9px }
+.mode-row { margin: -5px 0 15px; color: var(--muted); font-size: .83rem; line-height: 1.4; gap: 14px }
+.mode-picker { padding: 3px; gap: 2px; background: #e9eaf2; border-radius: 10px }
+.mode-picker button { height: 32px; font-size: .84rem; border-radius: 8px }
+.mode-picker button[aria-pressed=true] { color: var(--purple); background: white; box-shadow: 0 1px 4px #28204b1c }
+.run-strip { flex: none; padding: 9px 16px; justify-content: space-between; background: #f4f0ff; color: #51369e; font-size: .82rem; font-weight: 520 }
+.run-strip button { flex: none; height: 34px; font-size: .82rem; padding: 0 13px }
+.run-strip .stop-run { background: white; border-color: #d6cbea; color: #51369e }
+.stop-run svg, .start-run svg { width: 14px; height: 14px; fill: currentColor }
+.run-gate { display: grid; flex: 1; place-items: center; padding: 26px 20px; background: #fcfbf7; color: #242431; text-align: center }
+.run-gate > div { width: min(100%, 405px) }
+.run-symbol { display: grid; place-items: center; width: 64px; height: 64px; margin: auto; color: var(--purple); background: #ebe6fe; border-radius: 22px }
+.run-symbol svg { width: 26px; height: 26px; fill: currentColor }
+.run-gate h1 { margin: 21px 0 10px; font-size: clamp(1.65rem, 4vw, 2.1rem); letter-spacing: -.05em; font-weight: 640 }
+.run-gate p { line-height: 1.65; color: #56545e; font-size: .96rem }
+.run-gate button { margin: 25px auto 0; height: 45px; padding: 0 21px }
+.viewer .run-strip, .expanded-example .run-strip { padding-inline: var(--pad) }
 @media (max-width: 850px) {
   :root { --pad: 16px }
   .toolbar, .group { gap: 6px }
@@ -199,6 +217,11 @@ dialog .primary { margin-top: 20px; width: 100% }
   .panels { gap: 10px }
 }
 @media (max-width: 700px) {
+  .mode-row { margin: 2px 0 10px; flex-wrap: wrap; gap: 6px; font-size: .76rem }
+  .mode-picker { width: 100% }
+  .mode-picker button { flex: 1 }
+  .run-strip { padding: 8px 10px; font-size: .76rem }
+  .run-strip button { padding: 0 9px }
   .top { height: 57px }
   .brand { font-size: 1.14rem; gap: 5px }
   .brand img { width: 27px }
@@ -206,7 +229,7 @@ dialog .primary { margin-top: 20px; width: 100% }
   nav { gap: 0 }
   nav button svg { width: 15px }
   nav button:last-child { width: 26px }
-  .workspace { min-height: 620px; height: calc(100dvh - 57px) }
+  .workspace { min-height: 690px; height: calc(100dvh - 57px) }
   .toolbar { flex-direction: column; gap: 12px; padding: 15px 0 10px }
   .group { justify-content: space-between; width: 100% }
   .lifetime span { display: inline }

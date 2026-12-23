@@ -12,13 +12,15 @@ const status = async (response, expected) => {
   }
 }
 
-const examples = ['portfolio', 'invitation', 'menu', 'report', 'resume', 'alpine-days']
+const examples = ['portfolio', 'invitation', 'menu', 'report', 'resume', 'alpine-days', 'palette']
 for (const path of ['/', '/editor', '/examples', '/manage', '/docs', ...examples.map(slug => '/examples/' + slug)]) {
   await status(await fetch(base + path), 200)
 }
 await status(await fetch(base + '/examples/missing'), 404)
 await status(await create(' '), 400)
 await status(await create(first, 'unlimited'), 400)
+await status(await create(first, '1h&mode=invalid'), 400)
+await status(await create(first, '1h&mode=static&mode=interactive'), 400)
 await status(await create('é'.repeat(524288) + 'x'), 413)
 
 const created = await create(first)
@@ -26,11 +28,11 @@ await status(created, 201)
 const { token, id, url, expires } = await created.json()
 const endpoint = api + '/' + id
 const owner = { ...headers, Authorization: 'Bearer ' + token }
-const modify = (body, generation) => fetch(endpoint, {
+const modify = (body, generation) => fetch(endpoint + '?mode=interactive', {
   method: 'PUT', headers: { ...owner, 'If-Match': String(generation) }, body,
 })
 
-async function verify(content) {
+async function verify(content, mode = 'static') {
   const response = await fetch(url)
   await status(response, 200)
   assert.match(response.headers.get('cache-control'), /no-store/)
@@ -39,21 +41,30 @@ async function verify(content) {
   assert(!text.includes(first))
   const payload = text.match(/id="shared-page" type="application\/json">(.+?)<\/script>/)
   assert(payload, 'Missing viewer payload')
-  assert.deepEqual(JSON.parse(payload[1]), { html: content, expires })
+  assert.deepEqual(JSON.parse(payload[1]), { html: content, expires, mode })
 }
 
 try {
   assert.equal(new URL(url).pathname, '/p/' + id)
   assert.notEqual(new URL(url).origin, new URL(base).origin)
+  for (const origin of [base, new URL(url).origin]) {
+    const runner = await fetch(origin + '/sandbox')
+    await status(runner, 200)
+    const policy = runner.headers.get('content-security-policy')
+    assert.match(policy, /sandbox allow-scripts;/)
+    assert.doesNotMatch(policy, /allow-same-origin/)
+    assert.match(policy, /connect-src 'none'/)
+    assert(!(await runner.text()).includes(first))
+  }
   assert(Math.abs(expires - Date.now() / 1000 - 3600) < 60)
   await verify(first)
   await status(await fetch(endpoint, { method: 'DELETE' }), 401)
   await status(await fetch(endpoint, { method: 'DELETE', headers: { Authorization: 'Bearer ' + '0'.repeat(64) } }), 404)
   const updates = await Promise.all([modify(second, 1), modify(second, 1)])
   assert.deepEqual(updates.map(r => r.status).sort(), [204, 409])
-  await verify(second)
+  await verify(second, 'interactive')
   const history = await fetch(endpoint, { headers: owner }).then(response => response.json())
-  assert.equal(history.revisions.length, 2)
+  assert.deepEqual(history.revisions.map(rev => rev.mode), ['interactive', 'static'])
   await status(await fetch(endpoint + '?version=1', {
     method: 'PATCH', headers: { ...owner, 'If-Match': '2' },
   }), 204)
