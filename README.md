@@ -10,13 +10,13 @@ Try the [interactive color palette](https://tagmoth-app.pages.dev/examples/palet
 
 Choose **Publish page** to review your title, web address and optional description. The editor suggests a name from your HTML and checks availability. Use 3–48 lowercase letters or numbers with optional single hyphens, such as `tagmoth.pages.dev/our-wedding`. The shuffle button proposes a random name. Addresses are fixed once published. They stay reserved until 30 days after the original expiry, even after early deletion. After that, another creator can claim the name.
 
-Static links open full screen. The corner menu contains report, about and create actions. Interactive pages retain the consent screen and a visible Stop control. The title, sharing description and mode are saved with each revision. The viewer emits escaped Open Graph and Twitter metadata in the initial HTML. Social apps can cache previews. Custom cover images are outside this release.
+Published pages open full screen. The corner controls expand in place for reporting, help and creating a page. Interactive pages start automatically with a visible Stop control. The title, sharing description and mode are saved with each revision. The viewer emits escaped Open Graph and Twitter metadata in the initial HTML. Social apps can cache previews. Custom cover images are outside this release.
 
 ## Choose how the page runs
 
 **Static** is the default for new uploads and older links. It displays sanitized HTML, inline CSS and embedded images. Scripts and form controls are removed from this view.
 
-**Interactive** supports self-contained JavaScript, including buttons, calculators and canvas drawings. Choose **Run preview** to execute scripts in the editor. Editing stops the run. Visitors must choose **Run interactive page** each time they open a link. **Stop** discards the frame and its state. The scripts run in the visitor’s browser. Tagmoth does not execute them on the server.
+**Interactive** supports self-contained JavaScript, including buttons, calculators and canvas drawings. Choose **Run preview** to execute scripts in the editor. Editing stops the run. Published interactive pages and interactive examples start in the visitor’s browser as soon as they open. **Stop** discards the frame and its state. **Restart** starts a fresh run.
 
 The sandbox blocks external scripts, fetch requests, form submissions, pop-ups and access to the parent document. Only run code you trust. A page can still display misleading content or freeze a tab. Close the tab if it stops responding. Never enter sensitive details. Downloaded HTML contains the original source and runs outside this sandbox when opened locally.
 
@@ -31,7 +31,7 @@ Use ordinary HTML links in either mode. Try the [bakery menu](https://tagmoth-ap
 <a href="tel:+12025550123">Call</a>
 ```
 
-After a click or keyboard activation, Tagmoth displays the destination outside the uploaded page. Visitors can cancel or confirm. HTTPS pages open in a new tab. Email and phone links require a compatible app on the device. Use a single email address with optional `subject` and `body` fields. Links containing login credentials, HTTP addresses, unsupported schemes and automatic pop-ups are blocked. Review the destination before continuing. Tagmoth does not verify the business or the destination’s content.
+Clicks and keyboard activations open validated HTTPS links in the same tab on published pages and examples. The editor asks first to avoid losing drafts. Email and phone links require a compatible app and may trigger a system prompt. Use a single email address with optional `subject` and `body` fields. Links containing login credentials, HTTP addresses, unsupported schemes and automatic pop-ups are blocked. Tagmoth does not verify the business or the destination’s content.
 
 ## Run locally
 
@@ -61,7 +61,7 @@ For browser tests, run `npx playwright install chromium --only-shell` once, then
 | [Viewer Worker](workers/viewer.ts) | Reads the live revision on a separate origin, checks expiry at read time, returns a trusted viewer shell and receives reports |
 | [Static rendering](src/Frame.tsx) | Sanitized, scriptless sandbox. For supported links only, the parent uses same-origin DOM access to handle clicks on placeholders. Actual addresses stay in the shell. |
 | [Interactive rendering](src/Interactive.tsx) | The shell sends one snapshot to an [opaque sandbox](workers/sandbox.ts) and receives link requests on its private MessageChannel. The frame never receives same-origin access or popup permissions. |
-| [Outbound links](src/Outbound.tsx) | The trusted shell validates destinations, displays them and waits for the visitor’s confirmation. |
+| [Outbound links](src/Outbound.tsx) | The trusted shell checks recent user activation and validates destinations. Only editor previews ask for confirmation. |
 | [D1 migrations](migrations/) | Store up to five immutable revisions per page and enforce the storage budget transactionally |
 
 Each version can contain up to 1 MiB (1,048,576 UTF-8 bytes), including embedded images and styles. All versions share 350 MiB (367,001,600 bytes) and 50,000 revision slots. From empty, that allows 350 single-version pages at maximum size, or 70 pages with five full-size versions each. Restoring an existing version consumes no extra space. Expired records count toward storage until cleanup.

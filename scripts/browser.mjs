@@ -7,6 +7,11 @@ const page = await browser.newPage()
 page.setDefaultTimeout(12000)
 const button = name => page.getByRole('button', { name, exact: true })
 const frame = page.frameLocator('iframe')
+const interruptions = []
+page.on('dialog', dialog => {
+  interruptions.push(dialog.type())
+  void dialog.dismiss()
+})
 let published
 
 async function checkSandbox() {
@@ -125,16 +130,15 @@ async function checkLinks() {
 async function checkBakery() {
   await page.setViewportSize({ width: 375, height: 760 })
   await page.goto(app + '/examples/menu')
-  const action = page.locator('dialog.outbound').getByRole('link')
-  await frame.getByText('Email to order').click()
-  assert.equal(await action.getAttribute('href'), 'mailto:orders@example.com?subject=Bakery%20order')
-  await button('Cancel').click()
+  await frame.getByRole('link', { name: 'Email to order' }).waitFor()
+  await page.route('https://www.google.com/maps/**', route => route.fulfill({
+    contentType: 'text/html', body: '<h1>Map destination</h1>',
+  }))
   await frame.getByText('View area').click()
-  assert.match(await action.getAttribute('href'), /^https:\/\/www\.google\.com\/maps\//)
-  assert(await page.locator('dialog.outbound').evaluate(el => el.scrollWidth <= el.clientWidth))
-  await button('Cancel').click()
+  await page.getByText('Map destination').waitFor()
+  assert.match(page.url(), /^https:\/\/www\.google\.com\/maps\//)
   await page.setViewportSize({ width: 1280, height: 720 })
-  console.log('Mobile bakery email and map links passed.')
+  console.log('Mobile bakery contact and same-tab map link passed.')
 }
 
 async function checkViewer() {
@@ -142,12 +146,16 @@ async function checkViewer() {
   assert.deepEqual(await page.locator('iframe').boundingBox(), { x: 0, y: 0, ...viewport })
   await button('Page options').click()
   await button('Report page').waitFor()
+  assert.equal(await page.locator('dialog, [popover], .run-gate').count(), 0)
   await page.keyboard.press('Escape')
   await button('Report page').waitFor({ state: 'hidden' })
 }
 
 async function checkSharedLinks() {
-  const body = '<a href="mailto:orders@example.com">Contact bakery</a>'
+  const target = 'https://bakery.example/order'
+  const body = `<a href="${target}" target="_blank">Contact bakery</a>
+    <script>document.querySelector("a").click()</script>`
+  await page.route(target, route => route.fulfill({ contentType: 'text/html', body: '<h1>Order received</h1>' }))
   for (const [index, mode] of ['static', 'interactive'].entries()) {
     const saved = await fetch(app + '/api/pages/' + published.id + '?mode=' + mode, {
       method: 'PUT', body,
@@ -155,12 +163,21 @@ async function checkSharedLinks() {
     })
     assert.equal(saved.status, 204)
     await page.goto(published.url)
-    if (mode === 'interactive') await button('Run interactive page').click()
-    await frame.getByText('Contact bakery').click()
-    const action = page.locator('dialog.outbound').getByRole('link')
-    assert.equal(await action.getAttribute('href'), 'mailto:orders@example.com')
-    await button('Cancel').click()
+    await frame.getByText('Contact bakery').waitFor()
     await checkViewer()
+    assert.equal(page.url(), published.url)
+    await page.route(published.url, route => route.fulfill({ status: 204 }), { times: 1 })
+    await button('Page options').click()
+    await button('Report page').click()
+    await button('Report received').waitFor()
+    await button('Page options').click()
+    const link = frame.getByRole('link', { name: 'Contact bakery' })
+    if (mode === 'interactive') await link.press('Enter')
+    else await link.click()
+    await page.getByText('Order received').waitFor()
+    assert.equal(page.url(), target)
+    assert.equal(page.context().pages().length, 1)
+    assert.deepEqual(interruptions, [])
   }
   console.log('Contact links on shared static and interactive revisions passed.')
 }
@@ -180,7 +197,6 @@ try {
   }
   await checkBakery()
   await page.goto(app + '/examples/palette')
-  await button('Run interactive page').click()
   await usePalette()
   await page.getByRole('link', { name: /Use template/ }).click()
   await button('Run preview').click()
@@ -203,22 +219,22 @@ try {
   published = await result.json()
   assert.equal(new URL(published.url).pathname, '/' + slug)
   if (app === 'https://tagmoth-app.pages.dev') assert.equal(new URL(published.url).origin, 'https://tagmoth.pages.dev')
-  await page.getByText(/Visitors must choose/).waitFor()
+  await page.getByText(/JavaScript starts automatically/).waitFor()
   await page.setViewportSize({ width: 375, height: 780 })
   await page.goto(published.url)
   assert.equal(await page.title(), 'Colors & shades')
   assert.equal(await page.locator('meta[property="og:description"]').getAttribute('content'), 'Pick your palette.')
   assert.equal(await page.locator('meta[property="og:url"]').getAttribute('content'), published.url)
   for (let i = 0; i < 2; i++) {
-    await button('Run interactive page').waitFor()
-    assert.equal(await page.locator('iframe').count(), 0)
-    await button('Run interactive page').click()
+    if (i) await button('Restart').click()
     await frame.getByText('No. 01').waitFor()
     await checkViewer()
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await usePalette()
+    await button('Restart').waitFor()
+    assert.equal(await page.locator('iframe').count(), 0)
   }
-  console.log('Example, editor, publish, visitor consent, mobile interaction and reset passed.')
+  console.log('Example, editor, publish, automatic start, mobile interaction and restart passed.')
   await checkSharedLinks()
 } finally {
   await browser.close()

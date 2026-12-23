@@ -28,8 +28,8 @@
 - [x] Run the app and viewer as separate Workers on two local origins using one D1 database. Use separate hostnames when deploying.
 - [x] Allow 1 MiB of UTF-8 HTML per version, measured on the server. Support embedded CSS and inline images. Start with static HTML. Explain the limits on scripts, forms, remote assets and navigation before publishing.
 - [x] Apply the same static rendering policy to the local preview and the public page. Use a maintained HTML sanitizer with an explicit allowlist, a scriptless sandbox and a restrictive Content Security Policy. Block scripts, forms, redirects, pop-ups and network loads. Render user content only inside the frame. Keep the viewer's report link and user-content label outside it.
-- [x] Support confirmed HTTPS, email and phone links in both modes. Keep validation and confirmation in the trusted shell.
-- [x] Offer optional inline JavaScript per version. Require an explicit Run action, isolate the document in a sandbox with an opaque origin, and keep Stop and Report in the trusted shell. Test both modes in Chromium.
+- [x] Validate HTTPS, email and phone links in the trusted shell and open them on visitor activation. Protect unsaved editor drafts with a confirmation in previews.
+- [x] Offer optional inline JavaScript per version. Start published interactive pages automatically, require Run preview in the editor, isolate the document in a sandbox with an opaque origin, and keep Stop and Report in the trusted shell. Test both modes in Chromium.
 - [x] Offer expiry after 1 hour, 24 hours (default) or 7 days. Generate a random public ID and a separate high-entropy owner token. Store only the token hash. Return the token once and offer to save it privately. **Copy public link** must copy only the viewer URL.
 - [x] Add server-side upload throttling, a way to report a page by ID and an operator takedown procedure before opening anonymous uploads. Keep file contents and owner tokens out of logs.
 

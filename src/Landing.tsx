@@ -140,10 +140,10 @@ function Guide() {
   return <section className="guide wrap" id="guide">
     <h2>Quick answers</h2>
     <details><summary>What can I publish?</summary>
-      <p>One UTF-8 HTML file up to {maxSizeLabel}, with inline CSS, system fonts and embedded images. Scripts are off by default. Choose Interactive for inline JavaScript. Visitors decide when to run it.</p>
+      <p>One UTF-8 HTML file up to {maxSizeLabel}, with inline CSS, system fonts and embedded images. Scripts are off by default. Choose Interactive to run inline JavaScript automatically when the page opens.</p>
     </details>
     <details><summary>Can visitors contact me or open my social profiles?</summary>
-      <p>Yes. Both modes support HTTPS links for Instagram, WhatsApp, Google Maps and other websites. Use mailto: for email or tel: for phone numbers. Tagmoth shows the destination and asks visitors to confirm before opening it.</p>
+      <p>Yes. Both modes support HTTPS links for Instagram, WhatsApp, Google Maps and other websites. Published links open in the same tab. Use mailto: for email or tel: for phone numbers.</p>
       <p>Try the <a href="/examples/menu">bakery menu</a>. Replace the sample email and map link with your own before sharing.</p>
     </details>
     <details><summary>What can interactive pages do?</summary>

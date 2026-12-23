@@ -223,27 +223,27 @@ dialog:has(.share-form) { width: min(485px, 94vw); padding: clamp(18px, 5vw, 28p
   --bottom: max(5px, env(safe-area-inset-bottom));
   height: 100dvh; display: flex; flex-direction: column;
 }
-.viewer .page-options, .viewer .run-strip .stop-run {
-  position: fixed; z-index: 2; bottom: var(--bottom); right: var(--right);
-  background: #fffffff5; color: #262537; border: 1px solid #28214b26; box-shadow: 0 2px 10px #14102720;
-  height: 39px; border-radius: 22px;
+.viewer-controls, .page-options { display: flex; align-items: center }
+.page-options { flex-direction: row-reverse }
+.viewer-controls {
+  position: fixed; bottom: var(--bottom); right: var(--right); z-index: 2;
+  gap: 6px; max-width: calc(100% - 12px); flex-wrap: wrap-reverse; justify-content: end;
 }
-.viewer .page-options { width: 34px; height: 34px; padding: 0 }
-.page-options svg { width: 21px; height: 21px }
-.viewer .run-strip { display: contents }
-.viewer .run-strip span { display: none }
-.viewer .run-strip .stop-run { right: calc(var(--right) + 46px); color: #a52643 }
-.viewer .run-gate { padding-bottom: 72px; min-width: 0; overflow-wrap: anywhere }
-#viewer-menu {
-  position: fixed; inset: auto var(--right) calc(var(--bottom) + 48px) auto; margin: 0;
-  padding: 6px; border: 1px solid var(--border); border-radius: 15px; box-shadow: 0 10px 38px #14102724;
+.page-options, .viewer-controls > button {
+  background: #fffffff5; color: #262537; border: 1px solid #28214b26;
+  border-radius: 22px; box-shadow: 0 2px 10px #14102720;
 }
-#viewer-menu a, #viewer-menu button {
-  display: flex; width: 100%; align-items: center; justify-content: flex-start; gap: 10px; color: #363547;
-  font-size: .88rem; font-weight: 510; text-decoration: none; height: 41px; padding: 0 13px; border-radius: 9px;
+.viewer-controls > button { height: 34px; font-size: .8rem; padding: 0 11px }
+.page-options button, .page-options a {
+  display: flex; align-items: center; justify-content: center; padding: 0;
+  width: 32px; height: 32px; border-radius: 20px; color: #363547;
 }
-#viewer-menu button { color: #a52643 }
-#viewer-menu a:hover, #viewer-menu button:hover, .viewer .page-options:hover { background: #f0edf8 }
+.page-options button:first-child svg { width: 20px; height: 20px }
+.page-options .report-page { color: #a52643; font-size: .8rem; width: auto; padding: 0 10px 0 7px; gap: 5px }
+.page-options :is(a, button):hover, .viewer-controls > button:hover { background: #f0edf8; color: #262537 }
+.viewer-controls > .stop-run { color: #a52643 }
+.viewer-controls > .start-run { color: var(--purple) }
+.stopped-page { display: grid; place-items: center; flex: 1; color: var(--muted); font-size: .94rem }
 .viewer > iframe, .expanded-example > iframe { flex: 1; min-height: 0 }
 .mode-row, .mode-picker, .run-strip, .run-strip span { display: flex; align-items: center; gap: 9px }
 .mode-row { margin: -5px 0 15px; color: var(--muted); font-size: .83rem; line-height: 1.4; gap: 14px }
@@ -254,13 +254,6 @@ dialog:has(.share-form) { width: min(485px, 94vw); padding: clamp(18px, 5vw, 28p
 .run-strip button { flex: none; height: 34px; font-size: .82rem; padding: 0 13px }
 .run-strip .stop-run { background: white; border-color: #d6cbea; color: #51369e }
 .stop-run svg, .start-run svg { width: 14px; height: 14px; fill: currentColor }
-.run-gate { display: grid; flex: 1; place-items: center; padding: 26px 20px; background: #fcfbf7; color: #242431; text-align: center }
-.run-gate > div { width: min(100%, 405px) }
-.run-symbol { display: grid; place-items: center; width: 64px; height: 64px; margin: auto; color: var(--purple); background: #ebe6fe; border-radius: 22px }
-.run-symbol svg { width: 26px; height: 26px; fill: currentColor }
-.run-gate h1 { margin: 21px 0 10px; font-size: clamp(1.65rem, 4vw, 2.1rem); letter-spacing: -.05em; font-weight: 640 }
-.run-gate p { line-height: 1.65; color: #56545e; font-size: .96rem }
-.run-gate button { margin: 25px auto 0; height: 45px; padding: 0 21px }
 .expanded-example .run-strip { padding-inline: var(--pad) }
 @media (max-width: 850px) {
   :root { --pad: 16px }

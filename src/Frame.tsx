@@ -30,9 +30,9 @@ function isolatedDocument(source: string) {
   return { html, links }
 }
 
-export default function Frame({ source }: { source: string }) {
+export default function Frame({ source, preview = false }: { source: string; preview?: boolean }) {
   const { html, links } = useMemo(() => isolatedDocument(source), [source])
-  const { requestLink, dialog } = useOutbound()
+  const { requestLink, dialog } = useOutbound(preview)
   // Only the scriptless, sanitized frame may expose its DOM to the parent.
   // Never combine allow-same-origin with allow-scripts.
   const linked = links.length > 0

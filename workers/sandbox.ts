@@ -11,11 +11,15 @@ if (window.parent !== window && self.origin === 'null') {
     const requestLink = channel.port1.postMessage.bind(channel.port1)
     document.open()
     // document.open clears listeners. Install before any author code runs.
-    // A request can only ask the outer shell to show its confirmation.
+    // Capture native methods before the page runs. The shell validates
+    // the destination and requires a recent browser activation too.
+    const closest = Function.prototype.call.bind(Element.prototype.closest)
+    const attribute = Function.prototype.call.bind(Element.prototype.getAttribute)
     window.addEventListener('click', event => {
-      const link = event.target.closest?.('a[href]')
+      if (!(event.target instanceof Element)) return
+      const link = closest(event.target, 'a[href]')
       if (!link) return
-      const href = link.getAttribute('href')
+      const href = attribute(link, 'href')
       if (!href || href.startsWith('#')) return
       event.preventDefault()
       if (event.isTrusted && href.length <= 4096) requestLink(href)

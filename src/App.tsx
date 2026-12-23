@@ -230,7 +230,7 @@ export default function App() {
               {option === 'static' ? 'Static' : 'Interactive'}
             </button>)}
         </div>
-        <span role="status">{mode === 'interactive' ? 'Visitors choose when to run inline JavaScript.' :
+        <span role="status">{mode === 'interactive' ? 'JavaScript runs automatically on the published page.' :
           hasScript ? 'JavaScript detected. Choose Interactive to enable it.' : 'Scripts are off. Choose Interactive for JavaScript.'}</span>
       </div>
       <div className="switcher">
@@ -265,7 +265,7 @@ export default function App() {
             <RunButton preview running={running} toggle={() => setRunning(!running)} />
           </div>}
           <div className={`canvas ${mobile ? 'phone' : ''}`}>
-            {oversized ? <p>HTML exceeds {maxSizeLabel}</p> : running ? <InteractiveFrame source={source} /> : preview.trim() ? <Frame source={preview} /> :
+            {oversized ? <p>HTML exceeds {maxSizeLabel}</p> : running ? <InteractiveFrame source={source} preview /> : preview.trim() ? <Frame source={preview} preview /> :
               <div className="empty-preview">
                 <CodeXml /><h3>Preview your page</h3>
                 <p>Drop an HTML file here or paste code into the editor.</p>
@@ -289,8 +289,8 @@ export default function App() {
     </Modal>}
     {modal === 'help' && <Modal title="How Tagmoth works" close={close}>
       <p>Drop in one HTML file, paste your code or choose a template. Use embedded styles and inline images. Static mode disables scripts.</p>
-      <p>Use ordinary links in either mode. Try <code>&lt;a href="mailto:orders@example.com"&gt;Order&lt;/a&gt;</code> or use tel: and full HTTPS addresses. Visitors see the destination before opening it.</p>
-      <p>Choose Interactive for inline JavaScript and select Run preview. Edits stop the preview. Visitors decide when to run the page. External scripts, API calls and form submissions are blocked.</p>
+      <p>Use ordinary links in either mode. Try <code>&lt;a href="mailto:orders@example.com"&gt;Order&lt;/a&gt;</code> or use tel: and full HTTPS addresses. Published links open directly. The editor asks first to protect your draft.</p>
+      <p>Choose Interactive for inline JavaScript and select Run preview. Edits stop the preview. Published scripts start automatically in a sandbox. External scripts, API calls and form submissions are blocked.</p>
       <p>Downloads contain the original HTML. Opening a downloaded file runs it outside the Tagmoth sandbox.</p>
       <p>Choose an expiry, then select Publish page to edit the title, web address and sharing description. The address stays fixed and is reserved until 30 days after expiry. Keep your private key for edits and deletion.</p>
       <p>Save up to five versions at the same link. Restoring an earlier version keeps the original expiry.</p>
@@ -326,7 +326,7 @@ export default function App() {
         <CopyButton label="Copy page link" value={page.url} /></div></label>
       <RememberLink page={page} />
       <p>{history?.revisions.find(item => item.version === history.active)?.mode === 'interactive'
-        ? 'Visitors must choose Run interactive page to start JavaScript.' : 'Published in static mode. Scripts stay off.'}</p>
+        ? 'JavaScript starts automatically when visitors open this link.' : 'Published in static mode. Scripts stay off.'}</p>
       <label>Private key<div className="copyrow"><input type="password" readOnly value={page.id + '.' + page.token} />
         <CopyButton label="Copy private key" value={page.id + '.' + page.token} /></div></label>
       <p>Save this key privately before leaving. You’ll need it to edit, restore or delete the page.</p>

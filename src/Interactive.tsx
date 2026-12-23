@@ -1,14 +1,14 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Play, ShieldCheck, Square } from 'lucide-react'
 import { useOutbound } from './Outbound'
 
-// Mount a fresh frame only after an explicit Run. Stop unmounts the entire
+// Mount a fresh frame for each run. Stop unmounts the entire
 // document. The opaque frame creates its own port so a navigation cannot
 // receive the snapshot through a wildcard postMessage.
-export function InteractiveFrame({ source }: { source: string }) {
+export function InteractiveFrame({ source, preview = false }: { source: string; preview?: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [failed, setFailed] = useState(false)
-  const { requestLink, dialog } = useOutbound()
+  const { requestLink, dialog } = useOutbound(preview)
   useLayoutEffect(() => {
     let port: MessagePort | undefined
     const timeout = setTimeout(() => setFailed(true), 12000)
@@ -20,6 +20,7 @@ export function InteractiveFrame({ source }: { source: string }) {
       port = event.ports[0]
       port.onmessage = event => requestLink(event.data)
       port.postMessage(source)
+      if (!preview && document.activeElement === document.body) frame.current.focus({ preventScroll: true })
     }
     window.addEventListener('message', ready)
     return () => {
@@ -27,7 +28,7 @@ export function InteractiveFrame({ source }: { source: string }) {
       port?.close()
       window.removeEventListener('message', ready)
     }
-  }, [source, requestLink])
+  }, [source, requestLink, preview])
   if (failed) return <p role="alert">The sandbox could not start. Stop and try again.</p>
   return <>
     <iframe ref={frame} title="Interactive page" sandbox="allow-scripts" src="/sandbox" referrerPolicy="no-referrer" />
@@ -39,23 +40,18 @@ export function RunButton({ running, toggle, preview = false }: {
   running: boolean; toggle: () => void; preview?: boolean
 }) {
   return <button type="button" onClick={toggle} className={running ? 'stop-run' : 'primary start-run'}>
-    {running ? <><Square /> Stop</> : <><Play />{preview ? 'Run preview' : 'Run interactive page'}</>}
+    {running ? <><Square /> Stop</> : <><Play />{preview ? 'Run preview' : 'Restart'}</>}
   </button>
 }
 
-export function InteractivePage({ source, title }: { source: string; title?: string }) {
-  const [running, setRunning] = useState(false)
-  const action = <RunButton running={running} toggle={() => setRunning(!running)} />
-  if (running) return <>
-    <div className="run-strip"><span><ShieldCheck /> Running in a sandbox</span>{action}</div>
-    <InteractiveFrame source={source} />
-  </>
-  return <section className="run-gate">
-    <div>
-      <div className="run-symbol"><Play /></div>
-      <h1>{title || 'Interactive page'}</h1>
-      <p>This page uses JavaScript from its creator. Only run it if you trust the source. Keep passwords and personal details out of the page.</p>
-      {action}
+export function InteractivePage({ source, controls }: { source: string; controls?: ReactNode }) {
+  const [running, setRunning] = useState(true)
+  return <>
+    <div className={controls ? 'viewer-controls' : 'run-strip'}>
+      {!controls && <span><ShieldCheck />{running ? 'Running in a sandbox' : 'Stopped'}</span>}
+      <RunButton running={running} toggle={() => setRunning(!running)} />
+      {controls}
     </div>
-  </section>
+    {running ? <InteractiveFrame source={source} /> : <p className="stopped-page" role="status">Page stopped</p>}
+  </>
 }

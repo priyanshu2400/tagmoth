@@ -40,12 +40,15 @@ export function destination(value: unknown): Destination | null {
   return { kind: 'mail', recipient: url.pathname, href: url.href }
 }
 
-export function useOutbound() {
+export function useOutbound(preview: boolean) {
   const [pending, setPending] = useState<Destination | null>(null)
   const requestLink = useCallback((value: unknown) => {
     const link = destination(value)
-    if (link && !document.querySelector('dialog[open]')) setPending(current => current ?? link)
-  }, [])
+    if (!link || !navigator.userActivation?.isActive || document.querySelector('dialog[open]')) return
+    // A preview must not navigate away from an unsaved draft or its private key.
+    if (preview) setPending(current => current ?? link)
+    else window.location.assign(link.href)
+  }, [preview])
   const dialog = pending && <ConfirmLink link={pending} close={() => setPending(null)} />
   return { requestLink, dialog }
 }
