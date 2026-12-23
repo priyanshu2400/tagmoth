@@ -11,6 +11,8 @@ import { InteractiveFrame, RunButton } from './Interactive'
 import { api, type Page, type History } from './api'
 import { Editor } from './Editor'
 import Frame from './Frame'
+import ShareForm from './ShareForm'
+import type { ShareDetails } from './address'
 
 const QRCode = lazy(() => import('qrcode.react').then(module => ({ default: module.QRCodeSVG })))
 const bytes = (text: string) => new TextEncoder().encode(text).length
@@ -67,7 +69,7 @@ export default function App() {
   const [mobile, setMobile] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [showOutput, setShowOutput] = useState(!!initial)
-  const [modal, setModal] = useState<'manage' | 'help' | 'published' | 'delete' | 'versions' | 'templates' | null>(initialModal)
+  const [modal, setModal] = useState<'manage' | 'help' | 'publish' | 'published' | 'delete' | 'versions' | 'templates' | null>(initialModal)
   const [page, setPage] = useState<Page>()
   const [history, setHistory] = useState<History>()
   const [key, setKey] = useState('')
@@ -140,23 +142,24 @@ export default function App() {
     const data = await api<History>('/' + owner.id, 'GET', owner)
     const active = data.revisions.find(item => item.version === data.active)
     if (!active?.html) throw new Error('Could not load the current version. Please try again.')
-    setPage({ ...owner, expires: data.expires })
+    setPage({ ...owner, expires: data.expires, url: data.url })
     setHistory(data)
     replace(active.html, 'index.html', active.mode ?? 'static')
     setKey('')
   }
 
-  function publish() {
+  function publish(details: ShareDetails, slug: string) {
     setRunning(false)
     run(async () => {
       if (page && history) {
-        await api('/' + page.id + '?mode=' + mode, 'PUT', page, source, history.generation)
+        await api('/' + page.id + '?mode=' + mode, 'PUT', page, source, history.generation, details)
         await load(page)
       } else {
-        const created = await api<Page>('?ttl=' + ttl + '&mode=' + mode, 'POST', undefined, source)
+        const created = await api<Page>('?ttl=' + ttl + '&mode=' + mode + '&slug=' + encodeURIComponent(slug),
+          'POST', undefined, source, undefined, details)
         setPage(created)
-        setHistory({ active: 1, generation: 1, expires: created.expires,
-          revisions: [{ version: 1, created: Date.now() / 1000, html: source, mode }] })
+        setHistory({ active: 1, generation: 1, expires: created.expires, url: created.url,
+          revisions: [{ version: 1, created: Date.now() / 1000, html: source, mode, ...details }] })
       }
       setModal('published')
     })
@@ -212,7 +215,8 @@ export default function App() {
                 <option value="7d">7 days</option>
               </select><ChevronDown />
             </label>}
-          <button className="primary" onClick={publish} disabled={busy || !source.trim() || oversized || history?.revisions.length === 5}>
+          <button className="primary" onClick={() => { setRunning(false); setMessage(''); setModal('publish') }}
+            disabled={busy || !source.trim() || oversized || history?.revisions.length === 5}>
             <Send />{busy ? 'Working…' : page ? 'Save version' : 'Publish page'}
           </button>
         </div>
@@ -288,7 +292,7 @@ export default function App() {
       <p>Use ordinary links in either mode. Try <code>&lt;a href="mailto:orders@example.com"&gt;Order&lt;/a&gt;</code> or use tel: and full HTTPS addresses. Visitors see the destination before opening it.</p>
       <p>Choose Interactive for inline JavaScript and select Run preview. Edits stop the preview. Visitors decide when to run the page. External scripts, API calls and form submissions are blocked.</p>
       <p>Downloads contain the original HTML. Opening a downloaded file runs it outside the Tagmoth sandbox.</p>
-      <p>Choose an expiry and publish. Anyone with the public link can view the page. Keep the private key to change or remove it from Manage page.</p>
+      <p>Choose an expiry, then select Publish page to edit the title, web address and sharing description. The address stays fixed and is reserved until 30 days after expiry. Keep your private key for edits and deletion.</p>
       <p>Save up to five versions at the same link. Restoring an earlier version keeps the original expiry.</p>
     </Modal>}
     {modal === 'manage' && <Modal title="Manage a page" close={close}>
@@ -297,8 +301,7 @@ export default function App() {
         run(async () => {
           const [id, token] = key.trim().split('.')
           if (!/^[a-f0-9]{32}$/.test(id) || !/^[a-f0-9]{64}$/.test(token)) throw new Error('Enter the private key from publishing.')
-          const settings = await api<{ viewer: string }>('/config')
-          await load({ id, token, url: settings.viewer + '/p/' + id, expires: 0 })
+          await load({ id, token, url: '', expires: 0 })
           setModal('versions')
         })
       }}>
@@ -307,6 +310,10 @@ export default function App() {
         <button className="primary" disabled={busy}>Open page</button>
       </form>
       <RecentLinks />
+    </Modal>}
+    {modal === 'publish' && <Modal title={page ? 'Save a new version' : 'Publish your page'} close={close}>
+      <ShareForm source={source} previous={history?.revisions.find(item => item.version === history.active)}
+        url={page?.url} ttl={ttl} busy={busy} message={message} submit={publish} />
     </Modal>}
     {modal === 'published' && page && <Modal title={local ? 'Local preview published' : 'Your page is live'} close={close}>
       <div className="sharing">

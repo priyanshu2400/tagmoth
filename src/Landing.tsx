@@ -152,6 +152,10 @@ function Guide() {
     <details><summary>Who can see my page?</summary>
       <p>Anyone with the link can view the page and its HTML, including comments. Keep personal information and secrets out of uploads. The link expires after the period you choose.</p>
     </details>
+    <details><summary>Can I choose the link and sharing preview?</summary>
+      <p>Yes. Select Publish page to edit the title, address and description. For example, your address could be tagmoth.pages.dev/our-wedding. Social apps decide how to display and cache previews.</p>
+      <p>The address stays with the page. Names stay reserved for 30 days after the original expiry, even if you delete early. Older links keep working until they expire.</p>
+    </details>
     <details><summary>Can I change a page after publishing?</summary>
       <p>Open <a href="/manage">Manage page</a> and paste your private key. You can save up to five versions, restore a previous version or delete your page. Edits keep the original link and expiry.</p>
     </details>

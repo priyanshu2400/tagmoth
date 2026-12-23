@@ -20,11 +20,14 @@ function wrangler(config, ...args) {
     { stdio: 'inherit' })
 }
 
-const origin = name => `https://${name}.${subdomain}.workers.dev`
+const origin = name => process.env[name === 'tagmoth' ? 'APP_ORIGIN' : 'VIEWER_ORIGIN'] ||
+  `https://${name}.${subdomain}.workers.dev`
+if (new URL(origin('tagmoth')).origin === new URL(origin('tagmoth-pages')).origin) throw new Error('Separate app and viewer origins required.')
 const workers = ['viewer', 'wrangler'].map(file => {
   const settings = JSON.parse(readFileSync(file + '.jsonc', 'utf8'))
   settings.d1_databases[0].database_id = database
   if (settings.vars) settings.vars.VIEWER_ORIGIN = origin('tagmoth-pages')
+  if (file === 'viewer') settings.vars.APP_ORIGIN = origin('tagmoth')
   const config = file + '.generated.json'
   writeFileSync(config, JSON.stringify(settings))
   return { name: settings.name, config }

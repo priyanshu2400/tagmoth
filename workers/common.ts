@@ -2,6 +2,7 @@ export type Env = {
   DB: D1Database
   ASSETS: Fetcher
   VIEWER_ORIGIN: string
+  APP_ORIGIN: string
 }
 
 export function reply(message: string, status: number) {
@@ -20,6 +21,6 @@ export function htmlResponse(body: string | ReadableStream | null, origin: strin
 
 export function assets(request: Request, env: Env) {
   const path = new URL(request.url).pathname
-  if (path.startsWith('/assets/') || path === '/mark.svg') return env.ASSETS.fetch(request)
+  if (path.startsWith('/assets/') || path === '/mark.svg' || path === '/page.svg') return env.ASSETS.fetch(request)
   return new Response('Page unavailable', {status: 404})
 }

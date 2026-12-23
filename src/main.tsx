@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { useState } from 'react'
-import { Flag } from 'lucide-react'
+import { Ellipsis, Flag, Info, Plus } from 'lucide-react'
 import Frame from './Frame'
 import { InteractivePage } from './Interactive'
 import type { PageMode } from './limits'
@@ -19,18 +19,19 @@ function Viewer({ html, mode }: { html: string; mode?: PageMode }) {
     }
   }
   return <main className="viewer">
-    <header><strong className="brand"><img src="/mark.svg" alt="" />Tagmoth</strong>
-      <span>User-published page</span>
+    <button type="button" className="page-options" aria-label="Page options" title="Page options" popoverTarget="viewer-menu"><Ellipsis /></button>
+    <div id="viewer-menu" popover="auto">
+      <a href="/editor" target="_blank" rel="noreferrer"><Plus />Create your own page</a>
+      <a href="/docs" target="_blank" rel="noreferrer"><Info />About Tagmoth</a>
       <button onClick={reportPage} disabled={report === 'Report received'}><Flag />{report}</button>
-    </header>
-    {mode === 'interactive' ? <InteractivePage source={html} /> : <Frame source={html} />}
+    </div>
+    {mode === 'interactive' ? <InteractivePage source={html} title={document.title} /> : <Frame source={html} />}
   </main>
 }
 
 const root = createRoot(document.getElementById('root')!)
 const shared = document.getElementById('shared-page')
 if (shared) {
-  document.title = 'Shared page · Tagmoth'
   root.render(<Viewer {...JSON.parse(shared.textContent!)} />)
 } else if (location.pathname === '/editor' || location.pathname === '/manage') {
   document.title = 'HTML editor · Tagmoth'

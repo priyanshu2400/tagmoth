@@ -23,7 +23,7 @@
 body, h2, p { margin: 0 }
 button, a, input, select { font: inherit; color: inherit }
 button, .primary, .lifetime, nav, .brand, .top, .group, .toolbar, .panel-head, .panel-head h2,
-.status, .foot, .devices, .dialog-heading, .version, .copyrow, .viewer header {
+.status, .foot, .devices, .dialog-heading, .version, .copyrow {
   display: flex;
   align-items: center;
 }
@@ -70,7 +70,7 @@ dialog .remember { margin-top: 10px; font-weight: 450 }
   .shell .group:first-child button svg { width: 14px }
   .shell .top nav button { padding-inline: 4px }
 }
-.top, .viewer header {
+.top {
   padding: 0 max(var(--pad), (100vw - 1550px) / 2);
   height: 70px;
   background: white;
@@ -181,6 +181,27 @@ dialog label { display: block; font-size: .85rem; font-weight: 560; margin: 16px
 dialog input { width: 100%; min-width: 0; font: .88rem Plex, monospace; padding: 9px; border: 1px solid var(--border); border-radius: 8px; display: block; margin-top: 6px }
 .copyrow { gap: 8px }
 dialog .primary { margin-top: 20px; width: 100% }
+.recents a { min-width: 0 }
+.recents a span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+dialog:has(.share-form) { width: min(485px, 94vw); padding: clamp(18px, 5vw, 28px) }
+.share-form input, .share-form textarea { font: .91rem/1.4 Inter, sans-serif; color: #232431 }
+.share-form textarea { border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-top: 6px; width: 100%; resize: vertical }
+.share-form label span { font-size: .76rem; color: var(--muted); font-weight: 430; margin-left: 4px }
+.share-form input[readonly] { color: var(--muted); background: #f8f8fb }
+.share-form p { font-size: .83rem }
+.share-form .primary { height: 43px; margin-top: 14px }
+.address-row { display: flex; align-items: center; border-radius: 8px; border: 1px solid var(--border); margin-top: 6px; padding: 2px 4px 2px 10px }
+.address-row:focus-within { outline: 2px solid var(--purple) }
+.address-row span { color: #65647b; font-size: .85rem }
+.address-row input { padding: 8px 0; margin: 0; outline: none; border: 0; font-weight: 540; letter-spacing: -.015em }
+.address-row button { padding: 0 8px; height: 34px }
+#availability { font-size: .79rem; margin-top: 6px; line-height: 1.45 }
+#availability span { display: flex; align-items: center; gap: 4px; color: #087454 }
+@media (max-width: 460px) {
+  .address-row { flex-wrap: wrap; padding: 7px 5px 3px 10px }
+  .address-row span { width: 100%; font-size: .8rem }
+  .address-row input { flex: 1 1 120px }
+}
 .outbound { color: #232431; padding: 24px; width: min(420px, 92vw) }
 .outbound-brand, .outbound-actions { display: flex; align-items: center; gap: 8px }
 .outbound-brand { margin-bottom: 20px; font-size: .94rem; font-weight: 720; letter-spacing: -.04em }
@@ -197,11 +218,32 @@ dialog .primary { margin-top: 20px; width: 100% }
 .remove { background: #c32642 }
 .remove:hover { background: #9b1a32 }
 .danger, .error { color: #b21d31 }
-.viewer { height: 100dvh; display: flex; flex-direction: column }
-.viewer header { flex: none; height: 54px; gap: 16px; color: var(--muted); font-size: .82rem }
-.viewer header button { margin-left: auto }
-.viewer .brand { font-size: 1.02rem; color: #24242f }
-.viewer .brand img { width: 24px }
+.viewer {
+  --right: max(6px, env(safe-area-inset-right));
+  --bottom: max(5px, env(safe-area-inset-bottom));
+  height: 100dvh; display: flex; flex-direction: column;
+}
+.viewer .page-options, .viewer .run-strip .stop-run {
+  position: fixed; z-index: 2; bottom: var(--bottom); right: var(--right);
+  background: #fffffff5; color: #262537; border: 1px solid #28214b26; box-shadow: 0 2px 10px #14102720;
+  height: 39px; border-radius: 22px;
+}
+.viewer .page-options { width: 34px; height: 34px; padding: 0 }
+.page-options svg { width: 21px; height: 21px }
+.viewer .run-strip { display: contents }
+.viewer .run-strip span { display: none }
+.viewer .run-strip .stop-run { right: calc(var(--right) + 46px); color: #a52643 }
+.viewer .run-gate { padding-bottom: 72px; min-width: 0; overflow-wrap: anywhere }
+#viewer-menu {
+  position: fixed; inset: auto var(--right) calc(var(--bottom) + 48px) auto; margin: 0;
+  padding: 6px; border: 1px solid var(--border); border-radius: 15px; box-shadow: 0 10px 38px #14102724;
+}
+#viewer-menu a, #viewer-menu button {
+  display: flex; width: 100%; align-items: center; justify-content: flex-start; gap: 10px; color: #363547;
+  font-size: .88rem; font-weight: 510; text-decoration: none; height: 41px; padding: 0 13px; border-radius: 9px;
+}
+#viewer-menu button { color: #a52643 }
+#viewer-menu a:hover, #viewer-menu button:hover, .viewer .page-options:hover { background: #f0edf8 }
 .viewer > iframe, .expanded-example > iframe { flex: 1; min-height: 0 }
 .mode-row, .mode-picker, .run-strip, .run-strip span { display: flex; align-items: center; gap: 9px }
 .mode-row { margin: -5px 0 15px; color: var(--muted); font-size: .83rem; line-height: 1.4; gap: 14px }
@@ -219,7 +261,7 @@ dialog .primary { margin-top: 20px; width: 100% }
 .run-gate h1 { margin: 21px 0 10px; font-size: clamp(1.65rem, 4vw, 2.1rem); letter-spacing: -.05em; font-weight: 640 }
 .run-gate p { line-height: 1.65; color: #56545e; font-size: .96rem }
 .run-gate button { margin: 25px auto 0; height: 45px; padding: 0 21px }
-.viewer .run-strip, .expanded-example .run-strip { padding-inline: var(--pad) }
+.expanded-example .run-strip { padding-inline: var(--pad) }
 @media (max-width: 850px) {
   :root { --pad: 16px }
   .toolbar, .group { gap: 6px }
@@ -251,7 +293,7 @@ dialog .primary { margin-top: 20px; width: 100% }
   .panels { grid-template-columns: minmax(0,1fr) }
   .show-output .input, .panels:not(.show-output) .output { display: none }
   .panel-head { height: 44px }
-  .devices, .viewer header span { display: none }
+  .devices { display: none }
   .foot { font-size: .75rem; padding: 12px 0 }
   .editor .cm-lineNumbers .cm-gutterElement { padding: 0 6px 0 10px }
   .editor .cm-scroller { font-size: 13px }

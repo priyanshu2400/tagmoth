@@ -43,7 +43,7 @@ export function RunButton({ running, toggle, preview = false }: {
   </button>
 }
 
-export function InteractivePage({ source }: { source: string }) {
+export function InteractivePage({ source, title }: { source: string; title?: string }) {
   const [running, setRunning] = useState(false)
   const action = <RunButton running={running} toggle={() => setRunning(!running)} />
   if (running) return <>
@@ -53,7 +53,7 @@ export function InteractivePage({ source }: { source: string }) {
   return <section className="run-gate">
     <div>
       <div className="run-symbol"><Play /></div>
-      <h1>Interactive page</h1>
+      <h1>{title || 'Interactive page'}</h1>
       <p>This page uses JavaScript from its creator. Only run it if you trust the source. Keep passwords and personal details out of the page.</p>
       {action}
     </div>

@@ -1,10 +1,12 @@
 # Tagmoth
 
-**Implementation status** — The [live editor](https://tagmoth.priyanshujha024.workers.dev/) and viewer run on Cloudflare Workers with D1. Terraform provisioned the three resources. The public smoke test verified publishing, concurrent edits, rollback and deletion. See [setup instructions](README.md).
+**Implementation status** — The [live editor](https://tagmoth-app.pages.dev/) and viewer run on Cloudflare Workers with D1. Terraform provisioned the three resources. The public smoke test verified publishing, concurrent edits, rollback and deletion. See [setup instructions](README.md).
 
 **Goal** — A visitor can paste HTML or upload one file, preview it, publish it and open the resulting link on another device. The link works while the publisher's laptop is off. The publisher can remove the page before it expires.
 
-**Budget** — Target ₹0 per month on free plans. Use the included `workers.dev` addresses. Keep the app small enough to finish in two milestones. Estimates assume one developer familiar with TypeScript and include testing time.
+**Budget** — Target ₹0 per month on free plans. Use separate `pages.dev` addresses for the editor and public viewer. Keep the original Worker addresses for compatibility.
+
+**Public sharing** — The viewer supports custom addresses, per-version titles and descriptions, a full-screen layout and a small options menu. The shared D1 database reserves names through 30 days after expiry.
 
 | Milestone | Deliverable | Estimated effort |
 | --- | --- | --- |

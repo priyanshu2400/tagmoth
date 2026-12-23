@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowUpRight, X } from 'lucide-react'
 import type { Page } from './api'
+import { slugError } from './address'
 
 const storageKey = 'tagmoth.links'
 type RecentLink = Pick<Page, 'url' | 'expires'>
@@ -11,7 +12,8 @@ function readLinks(): RecentLink[] {
     return values.filter((link: RecentLink) => {
       const url = new URL(link.url)
       return link.expires * 1000 > Date.now() &&
-        ['https:', 'http:'].includes(url.protocol) && /^\/p\/[0-9a-f]{32}$/.test(url.pathname)
+        ['https:', 'http:'].includes(url.protocol) &&
+        (/^\/p\/[0-9a-f]{32}$/.test(url.pathname) || !slugError(url.pathname.slice(1)))
     })
   } catch {
     return []
@@ -56,7 +58,9 @@ export function RecentLinks() {
   return <section className="recents">
     <h3>Recent links on this device</h3>
     {links.map(link => <div key={link.url}>
-      <a target="_blank" rel="noreferrer" href={link.url}>…{link.url.slice(-10)} <ArrowUpRight /></a>
+      <a target="_blank" rel="noreferrer" href={link.url} title={link.url}>
+        <span>{new URL(link.url).pathname.split('/').pop()}</span><ArrowUpRight />
+      </a>
       <span>Expires {new Date(link.expires * 1000).toLocaleDateString()}</span>
       <button title="Forget link on this device" onClick={() => {
         if (forgetLink(link.url)) setLinks(readLinks())

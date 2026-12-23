@@ -137,6 +137,15 @@ async function checkBakery() {
   console.log('Mobile bakery email and map links passed.')
 }
 
+async function checkViewer() {
+  const viewport = page.viewportSize()
+  assert.deepEqual(await page.locator('iframe').boundingBox(), { x: 0, y: 0, ...viewport })
+  await button('Page options').click()
+  await button('Report page').waitFor()
+  await page.keyboard.press('Escape')
+  await button('Report page').waitFor({ state: 'hidden' })
+}
+
 async function checkSharedLinks() {
   const body = '<a href="mailto:orders@example.com">Contact bakery</a>'
   for (const [index, mode] of ['static', 'interactive'].entries()) {
@@ -151,7 +160,7 @@ async function checkSharedLinks() {
     const action = page.locator('dialog.outbound').getByRole('link')
     assert.equal(await action.getAttribute('href'), 'mailto:orders@example.com')
     await button('Cancel').click()
-    await button('Report page').waitFor()
+    await checkViewer()
   }
   console.log('Contact links on shared static and interactive revisions passed.')
 }
@@ -177,19 +186,35 @@ try {
   await button('Run preview').click()
   await usePalette()
   await page.getByLabel('Expires in').selectOption('1h')
-  const response = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/pages')
   await button('Publish page').click()
+  await page.setViewportSize({ width: 375, height: 780 })
+  const slug = 'palette-' + crypto.randomUUID().slice(0, 8)
+  const address = page.getByLabel('Page address')
+  await address.fill('editor')
+  await page.getByText(/address is reserved/).waitFor()
+  await address.fill(slug)
+  await page.getByLabel('Page title').fill('Colors & shades')
+  await page.getByLabel(/Sharing description/).fill('Pick your palette.')
+  await page.getByText('Available', { exact: true }).waitFor()
+  const response = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/pages')
+  await button('Publish now').click()
   const result = await response
   assert.equal(result.status(), 201)
   published = await result.json()
+  assert.equal(new URL(published.url).pathname, '/' + slug)
+  if (app === 'https://tagmoth-app.pages.dev') assert.equal(new URL(published.url).origin, 'https://tagmoth.pages.dev')
   await page.getByText(/Visitors must choose/).waitFor()
   await page.setViewportSize({ width: 375, height: 780 })
   await page.goto(published.url)
+  assert.equal(await page.title(), 'Colors & shades')
+  assert.equal(await page.locator('meta[property="og:description"]').getAttribute('content'), 'Pick your palette.')
+  assert.equal(await page.locator('meta[property="og:url"]').getAttribute('content'), published.url)
   for (let i = 0; i < 2; i++) {
     await button('Run interactive page').waitFor()
     assert.equal(await page.locator('iframe').count(), 0)
     await button('Run interactive page').click()
-    await button('Report page').waitFor()
+    await frame.getByText('No. 01').waitFor()
+    await checkViewer()
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await usePalette()
   }

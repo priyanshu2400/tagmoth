@@ -1,10 +1,16 @@
 # Tagmoth
 
-[Try Tagmoth](https://tagmoth.priyanshujha024.workers.dev/) · [Browse examples](https://tagmoth.priyanshujha024.workers.dev/examples) · [Open the editor](https://tagmoth.priyanshujha024.workers.dev/editor) · [Build and test runs](https://github.com/priyanshu2400/tagmoth/actions)
+[Try Tagmoth](https://tagmoth-app.pages.dev/) · [Browse examples](https://tagmoth-app.pages.dev/examples) · [Open the editor](https://tagmoth-app.pages.dev/editor) · [Build and test runs](https://github.com/priyanshu2400/tagmoth/actions)
 
 Publish a single HTML file, share a temporary link or QR code, and update or restore the page at the same URL. No account required.
 
-Try the [interactive color palette](https://tagmoth.priyanshujha024.workers.dev/examples/palette) or start with a portfolio, invitation, café menu, report, résumé or travel journal. Each example opens as editable HTML with its assets embedded. You can also copy a prompt into your preferred AI chat and paste the result into the editor. Tagmoth makes no AI service calls.
+Try the [interactive color palette](https://tagmoth-app.pages.dev/examples/palette) or start with a portfolio, invitation, café menu, report, résumé or travel journal. Each example opens as editable HTML with its assets embedded. You can also copy a prompt into your preferred AI chat and paste the result into the editor. Tagmoth makes no AI service calls.
+
+## Customize your link
+
+Choose **Publish page** to review your title, web address and optional description. The editor suggests a name from your HTML and checks availability. Use 3–48 lowercase letters or numbers with optional single hyphens, such as `tagmoth.pages.dev/our-wedding`. The shuffle button proposes a random name. Addresses are fixed once published. They stay reserved until 30 days after the original expiry, even after early deletion. After that, another creator can claim the name.
+
+Static links open full screen. The corner menu contains report, about and create actions. Interactive pages retain the consent screen and a visible Stop control. The title, sharing description and mode are saved with each revision. The viewer emits escaped Open Graph and Twitter metadata in the initial HTML. Social apps can cache previews. Custom cover images are outside this release.
 
 ## Choose how the page runs
 
@@ -16,7 +22,7 @@ The sandbox blocks external scripts, fetch requests, form submissions, pop-ups a
 
 ## Add contact links
 
-Use ordinary HTML links in either mode. Try the [bakery menu](https://tagmoth.priyanshujha024.workers.dev/examples/menu) and replace the sample addresses before publishing.
+Use ordinary HTML links in either mode. Try the [bakery menu](https://tagmoth-app.pages.dev/examples/menu) and replace the sample addresses before publishing.
 
 ```html
 <a href="https://www.instagram.com/your_bakery/">Instagram</a>
@@ -48,6 +54,7 @@ For browser tests, run `npx playwright install chromium --only-shell` once, then
 
 | Component | Responsibility |
 | --- | --- |
+| [Pages entry points](hosting/) | Forward requests via separate service bindings to the app and viewer Workers |
 | [Homepage](src/Landing.tsx) | Example gallery, template previews, AI prompts and publishing guide |
 | [React editor](src/App.tsx) | CodeMirror input, file upload, preview, link controls and version history |
 | [App Worker](workers/app.ts) | Validates UTF-8 documents up to 1 MiB, issues owner keys, limits writes, schedules cleanup and authorizes edits |
@@ -65,6 +72,14 @@ Pass `mode=interactive` or `mode=static` as a query parameter on `POST /api/page
 
 Uploaded source is accessible to anyone with a link, including any comments in the source. Keep private information out of uploads. Expiry choices are one hour, one day or seven days. Updating a page preserves its deadline. A change to the active version increments a generation counter so stale edits fail with HTTP 409.
 
+API clients may add `slug` to the publish query and send `X-Page-Details` on publish or update. Its value is `encodeURIComponent(JSON.stringify({ title, description }))` with limits of 100 and 240 characters. `GET /api/pages/available?slug=…` gives a preliminary answer. The database reserves the name atomically with the page, returning 409 on conflicts. Omitting the slug keeps the original `/p/<id>` format. The authorized history response includes the current public URL.
+
+## Public addresses
+
+The [editor](https://tagmoth-app.pages.dev/editor) and [published pages](https://tagmoth.pages.dev/) run on separate origins. Their [Pages Functions](https://developers.cloudflare.com/pages/functions/bindings/#service-bindings) forward requests to the existing Workers using [advanced mode](https://developers.cloudflare.com/pages/functions/advanced-mode/). The original Worker addresses still work. Recent links saved locally stay on the browser origin where they were saved. The same private keys work on both editor addresses.
+
+The two Pages projects were created once with Wrangler. Regular deployments only update the Workers. To reproduce the setup, first deploy the Workers, select two available Pages names and update the corresponding `hosting/*/wrangler.jsonc` files. Run `npx wrangler pages project create <name> --production-branch main` for each. From each of `hosting/app` and `hosting/viewer` run `npx wrangler pages deploy --branch main` at setup and when those bindings or the forwarding code change. Use a credential with Pages edit access for these steps. For this deployment set `APP_ORIGIN=https://tagmoth-app.pages.dev` and `VIEWER_ORIGIN=https://tagmoth.pages.dev` when running `scripts/release.mjs`. Update the workflow URLs for other deployments. Omitting both variables locally selects the Workers addresses.
+
 ## Cloudflare and GitHub setup
 
 The [Terraform configuration](infra/main.tf) provisions the two Worker identities and shared D1 database. Wrangler manages their code, database bindings, static assets and cleanup schedule. The [workflow](.github/workflows/tagmoth.yml) runs local tests without account credentials. Live jobs require explicit configuration.
@@ -73,7 +88,7 @@ The [Terraform configuration](infra/main.tf) provisions the two Worker identitie
 2. Configure the standalone GitHub repository with environments `planning` and `production`. Restrict production to `main` and require review for deployments. Set repository variables `TF_CLOUD_ORGANIZATION`, `CLOUDFLARE_ACCOUNT_ID` and `WORKERS_SUBDOMAIN`. The last value is the account subdomain alone, excluding `.workers.dev`.
 3. Supply `TF_STATE_TOKEN` in each environment for the workspace. Give the planning environment a `CLOUDFLARE_READ_TOKEN` with Worker and D1 read permissions. Give production a scoped `CLOUDFLARE_API_TOKEN` with Worker script and D1 edit permissions. Configure credentials in environment secrets.
 4. For a fresh account, Terraform creates the resources on the first approved release. If the account already contains these resources, import them into the workspace first and verify a clean plan. Protect the D1 database throughout.
-5. Set `HOSTING_ENABLED` to `true` and run **Tagmoth** on `main`. Review the plan summary. The production job compares a fresh plan with the reviewed changes before applying that saved plan. It migrates D1, deploys the viewer and app, records Worker versions and runs the smoke test. The homepage address follows `https://tagmoth.<subdomain>.workers.dev`.
+5. Set `HOSTING_ENABLED` to `true` and run **Tagmoth** on `main`. Review the plan summary. The production job compares a fresh plan with the reviewed changes before applying that saved plan. It migrates D1, deploys the viewer and app, records Worker versions and runs the smoke test against the configured app origin.
 6. Open the deployed address from a signed-out browser. Publish an example, open its link from a second device, update and restore it, then delete the test page. Confirm that the old link returns 404. Use the homepage address as the portfolio link.
 
 Owner pull requests from the same repository can run the authenticated plan. Forks receive credential-free checks. The release workflow attempts to restore prior Worker versions on failure. First deployments have no prior versions. Keep schema changes backward-compatible because reverting a Worker preserves D1 data. There is a separate **Restore** control in page history for user content.

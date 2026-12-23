@@ -117,6 +117,8 @@ jobs:
           echo "D1_DATABASE_ID=$(terraform -chdir=infra output -raw database_id)" >> "$GITHUB_ENV"
       - name: Migrate, publish, verify and restore the previous release on failure
         env:
+          APP_ORIGIN: https://tagmoth-app.pages.dev
+          VIEWER_ORIGIN: https://tagmoth.pages.dev
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           WORKERS_SUBDOMAIN: ${{ vars.WORKERS_SUBDOMAIN }}
