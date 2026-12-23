@@ -12,16 +12,29 @@ const status = async (response, expected) => {
   }
 }
 
+async function expectRejected(body, ttl, expected) {
+  const response = await create(body, ttl)
+  // During a rolling release an older Worker may still accept this request.
+  // Remove the unexpected fixture before failing the check and retrying.
+  if (response.status === 201) {
+    const { id, token } = await response.json()
+    await status(await fetch(api + '/' + id, {
+      method: 'DELETE', headers: { Authorization: 'Bearer ' + token },
+    }), 204)
+  }
+  await status(response, expected)
+}
+
 const examples = ['portfolio', 'invitation', 'menu', 'report', 'resume', 'alpine-days', 'palette']
 for (const path of ['/', '/editor', '/examples', '/manage', '/docs', ...examples.map(slug => '/examples/' + slug)]) {
   await status(await fetch(base + path), 200)
 }
 await status(await fetch(base + '/examples/missing'), 404)
-await status(await create(' '), 400)
-await status(await create(first, 'unlimited'), 400)
-await status(await create(first, '1h&mode=invalid'), 400)
-await status(await create(first, '1h&mode=static&mode=interactive'), 400)
-await status(await create('é'.repeat(524288) + 'x'), 413)
+await expectRejected(' ', '1h', 400)
+await expectRejected(first, 'unlimited', 400)
+await expectRejected(first, '1h&mode=invalid', 400)
+await expectRejected(first, '1h&mode=static&mode=interactive', 400)
+await expectRejected('é'.repeat(524288) + 'x', '1h', 413)
 
 const created = await create(first)
 await status(created, 201)
