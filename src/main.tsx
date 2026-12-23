@@ -10,7 +10,9 @@ function PageOptions({ stop }: { stop?: () => void }) {
   const [expanded, setExpanded] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
   const [report, setReport] = useState('Report page')
+  const reportLocked = report === 'Report received' || report === 'Sending…'
   async function reportPage() {
+    if (reportLocked) return
     setReport('Sending…')
     try {
       const response = await fetch(location.pathname, { method: 'POST', headers: { 'X-Report': '1' } })
@@ -40,8 +42,9 @@ function PageOptions({ stop }: { stop?: () => void }) {
       }}><Square />Stop</button>}
       <a href="/editor" aria-label="Create your own page"><Plus /></a>
       <a href="/docs" aria-label="About Tagmoth"><Info /></a>
+      {/* Keep focus while reporting so blur does not dismiss the result. */}
       <button className="report-page" onClick={reportPage} aria-live="polite"
-        disabled={report === 'Report received' || report === 'Sending…'}><Flag />{report}</button>
+        aria-disabled={reportLocked}><Flag />{report}</button>
     </>}
   </div>
 }

@@ -177,6 +177,8 @@ async function checkSharedLinks() {
     await button('Page options').click()
     await button('Report page').click()
     await button('Report received').waitFor()
+    assert(await button('Report received').isDisabled())
+    assert(await button('Report received').evaluate(element => element === document.activeElement))
     await button('Page options').click()
     const link = frame.getByRole('link', { name: 'Contact bakery' })
     if (mode === 'interactive') await link.press('Enter')

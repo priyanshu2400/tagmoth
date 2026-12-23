@@ -251,6 +251,7 @@ dialog:has(.share-form) { width: min(485px, 94vw); padding: clamp(18px, 5vw, 28p
 .page-options[data-expanded=true] { flex-wrap: wrap-reverse }
 .page-options .report-page, .page-options .stop-run { font-size: .8rem; padding: 0 9px; gap: 5px }
 .page-options .report-page { color: #a52643 }
+.page-options .report-page[aria-disabled=true] { cursor: default; color: var(--muted) }
 .page-options[data-expanded=true] :is(a, button):hover { background: #f0edf8; color: #262537 }
 .stopped-page { display: grid; place-content: center; justify-items: center; gap: 16px; flex: 1; color: var(--muted); font-size: .94rem }
 .viewer > iframe, .expanded-example > iframe { flex: 1; min-height: 0 }
