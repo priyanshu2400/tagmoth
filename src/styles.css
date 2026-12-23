@@ -218,32 +218,41 @@ dialog:has(.share-form) { width: min(485px, 94vw); padding: clamp(18px, 5vw, 28p
 .remove { background: #c32642 }
 .remove:hover { background: #9b1a32 }
 .danger, .error { color: #b21d31 }
-.viewer {
-  --right: max(6px, env(safe-area-inset-right));
-  --bottom: max(5px, env(safe-area-inset-bottom));
-  height: 100dvh; display: flex; flex-direction: column;
+.viewer { height: 100dvh; display: flex; flex-direction: column }
+.page-options {
+  position: fixed; bottom: max(3px, env(safe-area-inset-bottom)); right: max(14px, env(safe-area-inset-right));
+  z-index: 2; display: flex; flex-direction: row-reverse; align-items: center;
+  max-width: calc(100% - 24px); border-radius: 24px; color: #363547;
 }
-.viewer-controls, .page-options { display: flex; align-items: center }
-.page-options { flex-direction: row-reverse }
-.viewer-controls {
-  position: fixed; bottom: var(--bottom); right: var(--right); z-index: 2;
-  gap: 6px; max-width: calc(100% - 12px); flex-wrap: wrap-reverse; justify-content: end;
-}
-.page-options, .viewer-controls > button {
-  background: #fffffff5; color: #262537; border: 1px solid #28214b26;
-  border-radius: 22px; box-shadow: 0 2px 10px #14102720;
-}
-.viewer-controls > button { height: 34px; font-size: .8rem; padding: 0 11px }
 .page-options button, .page-options a {
   display: flex; align-items: center; justify-content: center; padding: 0;
-  width: 32px; height: 32px; border-radius: 20px; color: #363547;
+  min-width: 32px; height: 32px; border-radius: 20px; color: inherit;
 }
-.page-options button:first-child svg { width: 20px; height: 20px }
-.page-options .report-page { color: #a52643; font-size: .8rem; width: auto; padding: 0 10px 0 7px; gap: 5px }
-.page-options :is(a, button):hover, .viewer-controls > button:hover { background: #f0edf8; color: #262537 }
-.viewer-controls > .stop-run { color: #a52643 }
-.viewer-controls > .start-run { color: var(--purple) }
-.stopped-page { display: grid; place-items: center; flex: 1; color: var(--muted); font-size: .94rem }
+.page-options button:first-child svg { width: 18px; height: 18px; stroke-width: 2.5 }
+.page-options[data-expanded=false] {
+  mix-blend-mode: difference; color: white; opacity: .34;
+  transition: opacity .18s, background .18s;
+}
+.page-options[data-expanded=false] button { background: transparent }
+.page-options[data-expanded=true], .page-options:has(:focus-visible) {
+  mix-blend-mode: normal; opacity: 1; color: #363547; background: #fffffff5;
+  box-shadow: 0 1px 6px #14102726;
+}
+@media (hover: hover) {
+  .page-options[data-expanded=false]:hover {
+    mix-blend-mode: normal; color: #363547; background: #fffffff5; opacity: 1;
+    box-shadow: 0 1px 6px #14102726;
+  }
+}
+@media (pointer: coarse) {
+  .page-options button, .page-options a { min-width: 40px; height: 40px }
+  .page-options[data-expanded=false]:not(:has(:focus-visible)) { opacity: .46 }
+}
+.page-options[data-expanded=true] { flex-wrap: wrap-reverse }
+.page-options .report-page, .page-options .stop-run { font-size: .8rem; padding: 0 9px; gap: 5px }
+.page-options .report-page { color: #a52643 }
+.page-options[data-expanded=true] :is(a, button):hover { background: #f0edf8; color: #262537 }
+.stopped-page { display: grid; place-content: center; justify-items: center; gap: 16px; flex: 1; color: var(--muted); font-size: .94rem }
 .viewer > iframe, .expanded-example > iframe { flex: 1; min-height: 0 }
 .mode-row, .mode-picker, .run-strip, .run-strip span { display: flex; align-items: center; gap: 9px }
 .mode-row { margin: -5px 0 15px; color: var(--muted); font-size: .83rem; line-height: 1.4; gap: 14px }

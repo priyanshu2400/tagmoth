@@ -10,7 +10,7 @@ Try the [interactive color palette](https://tagmoth-app.pages.dev/examples/palet
 
 Choose **Publish page** to review your title, web address and optional description. The editor suggests a name from your HTML and checks availability. Use 3–48 lowercase letters or numbers with optional single hyphens, such as `tagmoth.pages.dev/our-wedding`. The shuffle button proposes a random name. Addresses are fixed once published. They stay reserved until 30 days after the original expiry, even after early deletion. After that, another creator can claim the name.
 
-Published pages open full screen. The corner controls expand in place for reporting, help and creating a page. Interactive pages start automatically with a visible Stop control. The title, sharing description and mode are saved with each revision. The viewer emits escaped Open Graph and Twitter metadata in the initial HTML. Social apps can cache previews. Custom cover images are outside this release.
+Published pages open full screen. Select the three dots in the bottom-right corner to report a page, get help or create a page. On interactive pages, the same control reveals **Stop**. Select **Restart** on the stopped page to start over. The title, sharing description and mode are saved with each revision. The viewer emits escaped Open Graph and Twitter metadata in the initial HTML. Social apps can cache previews. Custom cover images are outside this release.
 
 ## Choose how the page runs
 

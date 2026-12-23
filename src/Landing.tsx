@@ -147,7 +147,7 @@ function Guide() {
       <p>Try the <a href="/examples/menu">bakery menu</a>. Replace the sample email and map link with your own before sharing.</p>
     </details>
     <details><summary>What can interactive pages do?</summary>
-      <p>Use buttons, sliders, calculators and canvas graphics. The sandbox blocks external scripts, API calls, form submissions and pop-ups. Only run code you trust. Never enter sensitive details. Stop resets the page. If a script freezes the tab, close it.</p>
+      <p>Use buttons, sliders, calculators and canvas graphics. The sandbox blocks external scripts, API calls, form submissions and pop-ups. Only run code you trust. Never enter sensitive details. On a shared page, select the three dots in the corner, then Stop. If a script freezes the tab, close it.</p>
     </details>
     <details><summary>Who can see my page?</summary>
       <p>Anyone with the link can view the page and its HTML, including comments. Keep personal information and secrets out of uploads. The link expires after the period you choose.</p>

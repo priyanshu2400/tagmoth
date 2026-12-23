@@ -144,10 +144,17 @@ async function checkBakery() {
 async function checkViewer() {
   const viewport = page.viewportSize()
   assert.deepEqual(await page.locator('iframe').boundingBox(), { x: 0, y: 0, ...viewport })
+  const interactive = await page.locator('iframe[title="Interactive page"]').count()
+  assert.equal(await page.locator('.page-options :is(button, a)').count(), 1)
+  assert.equal(await button('Stop').count(), 0)
   await button('Page options').click()
   await button('Report page').waitFor()
+  assert.equal(await button('Stop').count(), interactive)
   assert.equal(await page.locator('dialog, [popover], .run-gate').count(), 0)
   await page.keyboard.press('Escape')
+  await button('Report page').waitFor({ state: 'hidden' })
+  await button('Page options').click()
+  await page.mouse.click(8, 180)
   await button('Report page').waitFor({ state: 'hidden' })
 }
 
@@ -187,6 +194,7 @@ async function usePalette() {
   await frame.getByRole('button', { name: /New palette/ }).click()
   await frame.getByText('No. 02').waitFor()
   assert.equal(await frame.locator('section span').count(), 5)
+  if (await button('Page options').count()) await button('Page options').click()
   await button('Stop').click()
 }
 

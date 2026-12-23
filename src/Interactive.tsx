@@ -44,14 +44,20 @@ export function RunButton({ running, toggle, preview = false }: {
   </button>
 }
 
-export function InteractivePage({ source, controls }: { source: string; controls?: ReactNode }) {
+export function InteractivePage({ source, controls }: {
+  source: string
+  controls?: (stop?: () => void) => ReactNode
+}) {
   const [running, setRunning] = useState(true)
+  const action = <RunButton running={running} toggle={() => setRunning(!running)} />
   return <>
-    <div className={controls ? 'viewer-controls' : 'run-strip'}>
-      {!controls && <span><ShieldCheck />{running ? 'Running in a sandbox' : 'Stopped'}</span>}
-      <RunButton running={running} toggle={() => setRunning(!running)} />
-      {controls}
-    </div>
-    {running ? <InteractiveFrame source={source} /> : <p className="stopped-page" role="status">Page stopped</p>}
+    {controls ? controls(running ? () => setRunning(false) : undefined) : <div className="run-strip">
+      <span><ShieldCheck />{running ? 'Running in a sandbox' : 'Stopped'}</span>
+      {action}
+    </div>}
+    {running ? <InteractiveFrame source={source} /> : <div className="stopped-page">
+      <p role="status">Page stopped</p>
+      {controls && action}
+    </div>}
   </>
 }
