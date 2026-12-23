@@ -285,6 +285,7 @@ export default function App() {
     </Modal>}
     {modal === 'help' && <Modal title="How Tagmoth works" close={close}>
       <p>Drop in one HTML file, paste your code or choose a template. Use embedded styles and inline images. Static mode disables scripts.</p>
+      <p>Use ordinary links in either mode. Try <code>&lt;a href="mailto:orders@example.com"&gt;Order&lt;/a&gt;</code> or use tel: and full HTTPS addresses. Visitors see the destination before opening it.</p>
       <p>Choose Interactive for inline JavaScript and select Run preview. Edits stop the preview. Visitors decide when to run the page. External scripts, API calls and form submissions are blocked.</p>
       <p>Downloads contain the original HTML. Opening a downloaded file runs it outside the Tagmoth sandbox.</p>
       <p>Choose an expiry and publish. Anyone with the public link can view the page. Keep the private key to change or remove it from Manage page.</p>

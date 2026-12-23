@@ -55,6 +55,107 @@ async function checkSandbox() {
   console.log('Static upload, opt-in preview, canvas, sandbox restrictions and stop on edit passed.')
 }
 
+async function checkLinks() {
+  const dialog = page.locator('dialog.outbound')
+  const action = dialog.getByRole('link')
+  const target = 'https://bakery.example/order?cake=lemon'
+  const contacts = [
+    ['Instagram', 'https://www.instagram.com/example/'],
+    ['WhatsApp', 'https://wa.me/12025550123?text=Hello%20there'],
+    ['Email', 'mailto:cakes@example.com?subject=Order%20cake'],
+    ['Phone', 'tel:+1 (202) 555-0123', 'tel:+12025550123'],
+  ]
+  const invalid = ['http://example.com/', 'https://user@example.com', 'mailto:a@example.com?bcc=b@example.com',
+    'tel:123#456', 'mailto:a@example.com?subject=Order%0D%0ABcc:b@example.com', 'data:text/plain,Hi']
+  const html = contacts.map(([name, href]) => `<p><a href="${href}" target="_blank">${name}</a></p>`).join('') +
+    `<a href="${target}"><b>Order cake</b></a>` +
+    invalid.map((href, i) => `<p><a href="${href}">Invalid ${i}</a></p>`).join('') +
+    '<script>document.querySelector("a").click()</script>'
+  const outbound = []
+  await page.context().route('https://bakery.example/**', route => {
+    outbound.push(route.request().headers().referer)
+    return route.fulfill({ contentType: 'text/html', body: '<h1>Bakery</h1>' })
+  })
+  await page.goto(app + '/editor')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'cake.html', mimeType: 'text/html', buffer: Buffer.from(html),
+  })
+  await page.getByText(/JavaScript detected/).waitFor()
+  for (const mode of ['static', 'interactive']) {
+    if (mode === 'interactive') {
+      await button('Interactive').click()
+      await button('Run preview').click()
+      await page.locator('iframe[title="Interactive page"]').waitFor()
+    }
+    await frame.getByText('Order cake').waitFor()
+    if (mode === 'static') {
+      assert.equal(await frame.locator('script').count(), 0)
+      assert.equal(await page.locator('iframe').getAttribute('sandbox'), 'allow-same-origin')
+    }
+    for (const [i] of invalid.entries()) {
+      await frame.getByText('Invalid ' + i).click()
+      assert.equal(await dialog.count(), 0)
+    }
+    for (const [name, href, normalized] of contacts) {
+      await frame.getByRole('link', { name }).click()
+      assert.equal(await action.getAttribute('href'), normalized ?? href)
+      await button('Cancel').click()
+    }
+    const count = outbound.length
+    await frame.getByRole('link', { name: 'Order cake' }).press('Enter')
+    assert.equal(await dialog.locator('strong').innerText(), 'bakery.example')
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'detached' })
+    await frame.getByText('Order cake').click()
+    assert.equal(await action.getAttribute('href'), target)
+    assert.equal(outbound.length, count)
+    const opened = page.waitForEvent('popup')
+    await action.click()
+    const tab = await opened
+    await tab.getByText('Bakery').waitFor()
+    assert.equal(await tab.evaluate(() => window.opener), null)
+    assert.equal(tab.url(), target)
+    await tab.close()
+    assert.equal(outbound.length, count + 1)
+    assert.equal(outbound[count], undefined)
+  }
+  console.log('Contact links, rejected schemes, cancellation, keyboard and isolated new tabs passed.')
+}
+
+async function checkBakery() {
+  await page.setViewportSize({ width: 375, height: 760 })
+  await page.goto(app + '/examples/menu')
+  const action = page.locator('dialog.outbound').getByRole('link')
+  await frame.getByText('Email to order').click()
+  assert.equal(await action.getAttribute('href'), 'mailto:orders@example.com?subject=Bakery%20order')
+  await button('Cancel').click()
+  await frame.getByText('View area').click()
+  assert.match(await action.getAttribute('href'), /^https:\/\/www\.google\.com\/maps\//)
+  assert(await page.locator('dialog.outbound').evaluate(el => el.scrollWidth <= el.clientWidth))
+  await button('Cancel').click()
+  await page.setViewportSize({ width: 1280, height: 720 })
+  console.log('Mobile bakery email and map links passed.')
+}
+
+async function checkSharedLinks() {
+  const body = '<a href="mailto:orders@example.com">Contact bakery</a>'
+  for (const [index, mode] of ['static', 'interactive'].entries()) {
+    const saved = await fetch(app + '/api/pages/' + published.id + '?mode=' + mode, {
+      method: 'PUT', body,
+      headers: { Authorization: 'Bearer ' + published.token, 'If-Match': String(index + 1), 'Content-Type': 'text/html' },
+    })
+    assert.equal(saved.status, 204)
+    await page.goto(published.url)
+    if (mode === 'interactive') await button('Run interactive page').click()
+    await frame.getByText('Contact bakery').click()
+    const action = page.locator('dialog.outbound').getByRole('link')
+    assert.equal(await action.getAttribute('href'), 'mailto:orders@example.com')
+    await button('Cancel').click()
+    await button('Report page').waitFor()
+  }
+  console.log('Contact links on shared static and interactive revisions passed.')
+}
+
 async function usePalette() {
   await frame.getByText('No. 01').waitFor()
   await frame.getByRole('button', { name: /New palette/ }).click()
@@ -64,7 +165,11 @@ async function usePalette() {
 }
 
 try {
-  if (!process.env.APP_ORIGIN) await checkSandbox()
+  if (!process.env.APP_ORIGIN) {
+    await checkSandbox()
+    await checkLinks()
+  }
+  await checkBakery()
   await page.goto(app + '/examples/palette')
   await button('Run interactive page').click()
   await usePalette()
@@ -89,6 +194,7 @@ try {
     await usePalette()
   }
   console.log('Example, editor, publish, visitor consent, mobile interaction and reset passed.')
+  await checkSharedLinks()
 } finally {
   await browser.close()
   if (published) {

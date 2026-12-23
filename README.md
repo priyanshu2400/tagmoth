@@ -14,6 +14,19 @@ Try the [interactive color palette](https://tagmoth.priyanshujha024.workers.dev/
 
 The sandbox blocks external scripts, fetch requests, form submissions, pop-ups and access to the parent document. Only run code you trust. A page can still display misleading content or freeze a tab. Close the tab if it stops responding. Never enter sensitive details. Downloaded HTML contains the original source and runs outside this sandbox when opened locally.
 
+## Add contact links
+
+Use ordinary HTML links in either mode. Try the [bakery menu](https://tagmoth.priyanshujha024.workers.dev/examples/menu) and replace the sample addresses before publishing.
+
+```html
+<a href="https://www.instagram.com/your_bakery/">Instagram</a>
+<a href="https://wa.me/12025550123?text=Can%20I%20order%20a%20cake%3F">Order on WhatsApp</a>
+<a href="mailto:orders@example.com?subject=Cake%20order">Email</a>
+<a href="tel:+12025550123">Call</a>
+```
+
+After a click or keyboard activation, Tagmoth displays the destination outside the uploaded page. Visitors can cancel or confirm. HTTPS pages open in a new tab. Email and phone links require a compatible app on the device. Use a single email address with optional `subject` and `body` fields. Links containing login credentials, HTTP addresses, unsupported schemes and automatic pop-ups are blocked. Review the destination before continuing. Tagmoth does not verify the business or the destination’s content.
+
 ## Run locally
 
 Use Node.js 22.12 or newer and npm. Run these commands from the repository root.
@@ -29,7 +42,7 @@ Copy the link and private key separately. The link opens the page. The key grant
 
 Run `npm test` from a second terminal with both Workers running. The tests exercise upload limits, private access, concurrent edits, page restoration, deletion, expiry and scheduled cleanup against local D1. The expiry test invokes the regular cleanup handler, which removes expired local records. For public deployments `npm run smoke` uses `APP_ORIGIN` and creates and deletes its own test page.
 
-For browser tests, run `npx playwright install chromium --only-shell` once, then `npm run test:browser` with both Workers running. Set `CHROMIUM_PATH` to use an existing Chromium executable. The local tests check the sandbox with a controlled fixture. With `APP_ORIGIN` set, the browser test runs only the palette example and creates and deletes its own temporary page.
+For browser tests, run `npx playwright install chromium --only-shell` once, then `npm run test:browser` with both Workers running. Set `CHROMIUM_PATH` to use an existing Chromium executable. Local tests also check blocked links and sandbox restrictions with controlled fixtures. With `APP_ORIGIN` set, the browser test checks the bakery and palette examples, publishes its own temporary page, verifies both modes and deletes it.
 
 ## How publishing works
 
@@ -39,8 +52,9 @@ For browser tests, run `npx playwright install chromium --only-shell` once, then
 | [React editor](src/App.tsx) | CodeMirror input, file upload, preview, link controls and version history |
 | [App Worker](workers/app.ts) | Validates UTF-8 documents up to 1 MiB, issues owner keys, limits writes, schedules cleanup and authorizes edits |
 | [Viewer Worker](workers/viewer.ts) | Reads the live revision on a separate origin, checks expiry at read time, returns a trusted viewer shell and receives reports |
-| [Static rendering](src/Frame.tsx) | DOMPurify, an HTML allowlist, a restrictive CSP and an iframe with an empty sandbox |
-| [Interactive rendering](src/Interactive.tsx) | The trusted shell sends a snapshot through a one-use MessageChannel to a [sandboxed document](workers/sandbox.ts) with an opaque origin, inline scripts and a restrictive response CSP |
+| [Static rendering](src/Frame.tsx) | Sanitized, scriptless sandbox. For supported links only, the parent uses same-origin DOM access to handle clicks on placeholders. Actual addresses stay in the shell. |
+| [Interactive rendering](src/Interactive.tsx) | The shell sends one snapshot to an [opaque sandbox](workers/sandbox.ts) and receives link requests on its private MessageChannel. The frame never receives same-origin access or popup permissions. |
+| [Outbound links](src/Outbound.tsx) | The trusted shell validates destinations, displays them and waits for the visitor’s confirmation. |
 | [D1 migrations](migrations/) | Store up to five immutable revisions per page and enforce the storage budget transactionally |
 
 Each version can contain up to 1 MiB (1,048,576 UTF-8 bytes), including embedded images and styles. All versions share 350 MiB (367,001,600 bytes) and 50,000 revision slots. From empty, that allows 350 single-version pages at maximum size, or 70 pages with five full-size versions each. Restoring an existing version consumes no extra space. Expired records count toward storage until cleanup.

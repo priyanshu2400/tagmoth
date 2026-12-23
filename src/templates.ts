@@ -18,7 +18,7 @@ export const templates = [
   { slug: 'palette', title: 'Color palette', html: palette, interactive: true,
     prompt: 'Create a color palette generator inspired by [theme]. Show five swatches and hex values with a button to generate another palette.' },
   { slug: 'menu', title: 'Café menu', html: menu.replace('{{image}}', pastry),
-    prompt: 'Create a café menu for [name] using [items and prices]. Include opening hours and location. Use a warm cream background and dark green headings.' },
+    prompt: 'Create a café menu for [name] using [items and prices]. Include opening hours, location and buttons for [Instagram URL], [WhatsApp URL] and [order email]. Use a warm cream background and dark green headings.' },
   { slug: 'report', title: 'Quarterly report', html: report,
     prompt: 'Turn these figures into a quarterly report with one headline metric, a CSS bar chart with labels and three concise findings. Here is the data: [figures].' },
   { slug: 'resume', title: 'Digital résumé', html: resume,
@@ -35,5 +35,5 @@ export function promptFor(template: typeof templates[number]) {
   const mode = template.interactive
     ? 'Use inline JavaScript for local interactions. Avoid storage, API calls and imports.'
     : 'Use static HTML and CSS only, without scripts.'
-  return template.prompt + ` Return only a single responsive HTML document up to ${maxSizeLabel}. Embed the CSS in a style tag. Use system fonts. ${mode} Avoid forms, links, external files, SVG and remote images.`
+  return template.prompt + ` Return only a single responsive HTML document up to ${maxSizeLabel}. Embed the CSS in a style tag. Use system fonts. ${mode} For contact buttons use ordinary anchor tags with absolute HTTPS, mailto: or tel: links. Avoid forms, external files, SVG and remote images.`
 }
