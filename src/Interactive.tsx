@@ -5,7 +5,7 @@ import { useOutbound } from './Outbound'
 // Mount a fresh frame for each run. Stop unmounts the entire
 // document. The opaque frame creates its own port so a navigation cannot
 // receive the snapshot through a wildcard postMessage.
-export function InteractiveFrame({ source, preview = false }: { source: string; preview?: boolean }) {
+export function InteractiveFrame({ source, preview = false, autoFocus = true }: { source: string; preview?: boolean; autoFocus?: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [failed, setFailed] = useState(false)
   const { requestLink, dialog } = useOutbound(preview)
@@ -20,7 +20,7 @@ export function InteractiveFrame({ source, preview = false }: { source: string; 
       port = event.ports[0]
       port.onmessage = event => requestLink(event.data)
       port.postMessage(source)
-      if (!preview && document.activeElement === document.body) frame.current.focus({ preventScroll: true })
+      if (autoFocus && !preview && document.activeElement === document.body) frame.current.focus({ preventScroll: true })
     }
     window.addEventListener('message', ready)
     return () => {
@@ -28,7 +28,7 @@ export function InteractiveFrame({ source, preview = false }: { source: string; 
       port?.close()
       window.removeEventListener('message', ready)
     }
-  }, [source, requestLink, preview])
+  }, [source, requestLink, preview, autoFocus])
   if (failed) return <p role="alert">The sandbox could not start. Stop and try again.</p>
   return <>
     <iframe ref={frame} title="Interactive page" sandbox="allow-scripts" src="/sandbox" referrerPolicy="no-referrer" />

@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import {
   ArrowUpRight, Check, ChevronDown, CircleHelp, ClipboardPaste, Clock3, CodeXml,
   Copy, Download, Expand, LayoutGrid, KeyRound, Monitor, RefreshCcw, Send, ShieldCheck,
-  Smartphone, Trash2, Upload, X, Eye, Minimize2, Plus,
+  Smartphone, Trash2, Upload, X, Eye, Minimize2, Plus, Zap, FileCode2,
 } from 'lucide-react'
 import { findTemplate, templates } from './templates'
 import { RecentLinks, RememberLink, forgetLink } from './Recent'
@@ -62,7 +62,9 @@ export default function App() {
   const [source, setSource] = useState(initial?.html ?? '')
   const [preview, setPreview] = useState(initial?.html ?? '')
   const [mode, setMode] = useState<PageMode>(initial?.interactive ? 'interactive' : 'static')
-  const [running, setRunning] = useState(false)
+  // Only the bundled templates start automatically in the editor.
+  const [running, setRunning] = useState(!!initial?.interactive)
+  const [templateRun, setTemplateRun] = useState(0)
   const hasScript = useMemo(() => /<script\b|\son[a-z]+\s*=/i.test(source), [source])
   const [fileName, setFileName] = useState(initial ? initial.slug + '.html' : 'index.html')
   const [ttl, setTTL] = useState<Lifetime>('24h')
@@ -227,11 +229,11 @@ export default function App() {
           {(['static', 'interactive'] as const).map(option =>
             <button key={option} aria-pressed={mode === option} disabled={busy}
               onClick={() => { setMode(option); setRunning(false) }}>
-              {option === 'static' ? 'Static' : 'Interactive'}
+              {option === 'static' ? <><FileCode2 />Static</> : <><Zap />Interactive</>}
             </button>)}
         </div>
         <span role="status">{mode === 'interactive' ? 'JavaScript runs automatically on the published page.' :
-          hasScript ? 'JavaScript detected. Choose Interactive to enable it.' : 'Scripts are off. Choose Interactive for JavaScript.'}</span>
+          hasScript ? 'JavaScript detected. Choose Interactive to enable it.' : 'HTML and CSS only. Choose Interactive for JavaScript.'}</span>
       </div>
       <div className="switcher">
         <button aria-pressed={!showOutput} onClick={() => { setRunning(false); setShowOutput(false) }}><CodeXml />Code</button>
@@ -246,7 +248,7 @@ export default function App() {
             <button title="Clear editor" aria-label="Clear editor" onClick={() => replace('')}><Trash2 /></button>
           </div>
           <Editor source={source} onEdit={edit} />
-          <div className="status"><span>HTML</span><span className={oversized ? 'danger' : ''}>
+          <div className="status"><span>{mode === 'interactive' ? 'HTML + CSS + JS' : 'HTML + CSS'}</span><span className={oversized ? 'danger' : ''}>
             {oversized ? `${(size - maxBytes).toLocaleString()} ${size - maxBytes === 1 ? 'byte' : 'bytes'} over ${maxSizeLabel}` :
               `${(size / 1024).toFixed(1)} KiB / ${maxSizeLabel}`}</span></div>
         </section>
@@ -265,10 +267,11 @@ export default function App() {
             <RunButton preview running={running} toggle={() => setRunning(!running)} />
           </div>}
           <div className={`canvas ${mobile ? 'phone' : ''}`}>
-            {oversized ? <p>HTML exceeds {maxSizeLabel}</p> : running ? <InteractiveFrame source={source} preview /> : preview.trim() ? <Frame source={preview} preview /> :
+            {oversized ? <p>HTML exceeds {maxSizeLabel}</p> : running ? <InteractiveFrame key={templateRun} source={source} preview /> : preview.trim() ? <Frame source={preview} preview /> :
               <div className="empty-preview">
-                <CodeXml /><h3>Preview your page</h3>
-                <p>Drop an HTML file here or paste code into the editor.</p>
+                <div className="preview-icon" aria-hidden="true"><CodeXml /></div>
+                <h3>See your page here</h3>
+                <p>Paste code or drop in one HTML file with your CSS and JavaScript inside.</p>
                 <button className="outline" onClick={() => setModal('templates')}><LayoutGrid />Choose a template</button>
               </div>}
           </div>
@@ -281,10 +284,12 @@ export default function App() {
       <div className="template-picker">
         {templates.map(template => <button key={template.slug} onClick={() => {
           replace(template.html, template.slug + '.html', template.interactive ? 'interactive' : 'static')
+          setRunning(!!template.interactive)
+          setTemplateRun(run => run + 1)
           window.history.replaceState(null, '', '/editor?template=' + template.slug)
           setShowOutput(true)
           close()
-        }}>{template.title}{template.interactive ? ' · Interactive' : ''} <ArrowUpRight /></button>)}
+        }}>{template.title}{template.interactive && <small><Zap />Interactive</small>}<ArrowUpRight /></button>)}
       </div>
     </Modal>}
     {modal === 'help' && <Modal title="How Tagmoth works" close={close}>

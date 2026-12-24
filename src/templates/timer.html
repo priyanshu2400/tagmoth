@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Focus timer</title>
+  <meta name="description" content="A little timer for 25 minutes of focus and five minutes of rest.">
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #caffdf; color: #103d33; font-family: Arial, sans-serif }
+    main { position: relative; display: grid; align-content: center; justify-items: center; min-height: 100dvh; padding: 5vh 0; font-size: min(1vw,1.65vh) }
+    header { display: flex; align-items: center; justify-content: space-between; position: absolute; left: 6%; top: 8%; width: 88% }
+    b { font-size: 3.4em; font-weight: 900; letter-spacing: -.07em }
+    small { font: bold 1.8em monospace; text-transform: uppercase; letter-spacing: .1em }
+    .fruit { width: 12em; height: 10em; background: #ff6146; border-radius: 48% 46% 53% 53%; position: relative; transform: rotate(-9deg); margin-top: 5em; box-shadow: inset -.8em -.7em #ea493a }
+    .fruit:before { content: ""; position: absolute; width: 8em; height: 5em; top: -3em; left: 2em; background: #128355; clip-path: polygon(48% 53%, 57% 0, 72% 5%, 58% 51%, 99% 30%, 80% 62%, 100% 92%, 60% 77%, 40% 100%, 39% 74%, 0 83%, 20% 59%, 7% 32%) }
+    i { position: absolute; top: 42%; left: 27%; border-radius: 50%; width: .86em; height: 1.55em; background: #2d2a26; box-shadow: 4.5em 0 #2d2a26 }
+    .fruit:after { content: ""; position: absolute; top: 58%; left: 39%; width: 2.15em; height: 1.1em; border-radius: 0 0 2em 2em; border: solid #2d2a26; border-width: 0 .43em .43em }
+    time { font-size: 20em; font-weight: bold; font-variant-numeric: tabular-nums; line-height: 1.09; letter-spacing: -.082em; margin-right: .08em }
+    footer { display: flex; align-items: center; gap: 1.4em; margin-top: 2em }
+    button { font: 600 2.6em Arial; border-radius: 99px; background: transparent; border: .08em solid #103d33; color: inherit; height: 2.6em; padding: 0 1.25em; cursor: pointer }
+    #toggle { background: #103d33; color: white; min-width: 6em }
+    button:hover { transform: translateY(-2px) }
+    button:active { transform: none }
+    body.break { background: #ffebbb }
+    @media(max-aspect-ratio: 4/5) {
+      main { font-size: 1.32vw }
+      header { font-size: 1.25em }
+      footer { font-size: 1.2em }
+    }
+    @media(prefers-reduced-motion:no-preference) {
+      .active .fruit { animation: sway 1.5s ease-in-out infinite alternate }
+      @keyframes sway { to { transform: rotate(9deg) } }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header><b>Pomodoro</b><small aria-live="polite">Focus session</small></header>
+    <div class="fruit" aria-hidden="true"><i></i></div>
+    <time>25:00</time>
+    <footer>
+      <button id="toggle">Start</button>
+      <button id="reset">Reset</button>
+      <button id="switch">Take a break</button>
+    </footer>
+  </main>
+  <script>
+    const focusMinutes = 25
+    const breakMinutes = 5
+    const toggle = document.getElementById('toggle')
+    const swap = document.getElementById('switch')
+    const label = document.querySelector('small')
+    let resting = false
+    let remaining = focusMinutes * 60000
+    let end, interval
+    function draw() {
+      const seconds = Math.ceil(remaining / 1000)
+      const pad = n => String(n).padStart(2, '0')
+      document.querySelector('time').textContent = pad(Math.floor(seconds / 60)) + ':' + pad(seconds % 60)
+    }
+    function pause() {
+      clearInterval(interval)
+      interval = null
+      document.body.classList.remove('active')
+      toggle.textContent = 'Start'
+    }
+    function reset() {
+      pause()
+      remaining = (resting ? breakMinutes : focusMinutes) * 60000
+      label.textContent = resting ? 'Short break' : 'Focus session'
+      draw()
+    }
+    function tick() {
+      remaining = Math.max(0, end - Date.now())
+      draw()
+      if (remaining === 0) {
+        pause()
+        label.textContent = resting ? 'Break complete' : 'Session complete'
+      }
+    }
+    toggle.onclick = () => {
+      if (interval) {
+        tick()
+        pause()
+      } else {
+        if (!remaining) reset()
+        end = Date.now() + remaining
+        interval = setInterval(tick, 250)
+        toggle.textContent = 'Pause'
+        document.body.classList.add('active')
+      }
+    }
+    document.getElementById('reset').onclick = reset
+    swap.onclick = () => {
+      resting = !resting
+      document.body.classList.toggle('break', resting)
+      swap.textContent = resting ? 'Back to focus' : 'Take a break'
+      reset()
+    }
+    reset()
+  </script>
+</body>
+</html>

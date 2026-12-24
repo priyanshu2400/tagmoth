@@ -49,11 +49,29 @@ button:disabled { cursor: default; opacity: .55 }
 .brand { font-weight: 740; font-size: 1.34rem; letter-spacing: -.055em; gap: 9px }
 .brand img { width: 34px; height: 34px }
 a.brand { text-decoration: none }
-.empty-preview { max-width: 290px; display: grid; justify-items: center; text-align: center; padding: 14px }
-.empty-preview > svg { width: 36px; height: 36px; color: var(--purple) }
-.empty-preview h3 { margin: 15px 0 8px; color: #242431; letter-spacing: -.04em }
+.shell { background: linear-gradient(135deg, #fafaff, #f1effb); --purple: #6433e7 }
+.canvas:has(.empty-preview) {
+  background: radial-gradient(ellipse, #faf9ff 15%, transparent 76%),
+    radial-gradient(#dcd5f5 .9px, transparent 1px) center / 18px 18px, #f8f7ff;
+  overflow: auto;
+}
+.empty-preview { max-width: 316px; display: grid; justify-items: center; text-align: center; padding: 14px; align-self: safe center }
+.preview-icon {
+  position: relative; display: grid; place-items: center; isolation: isolate;
+  width: 72px; height: 64px; margin-top: 6px; color: var(--purple);
+}
+.preview-icon::before, .preview-icon::after {
+  content: ''; position: absolute; inset: 0 5px; border-radius: 14px; background: #d8caff;
+  z-index: -1; transform: translate(-6px,-3px) rotate(-12deg);
+}
+.preview-icon::after { transform: rotate(6deg); background: white; box-shadow: 0 5px 16px #4a2b9221, 0 0 0 1px #e6ddff }
+.preview-icon svg { width: 33px; height: 33px; transform: rotate(6deg) }
+.empty-preview h3 { margin: 23px 0 8px; color: #242431; font-size: 1.34rem; letter-spacing: -.04em }
 .empty-preview p { margin-bottom: 20px; line-height: 1.55; font-size: .92rem }
-.template-picker button { width: 100%; justify-content: space-between; height: 46px }
+.template-picker button { width: 100%; justify-content: start; height: 46px; padding-inline: 6px }
+.template-picker button > svg { margin-left: auto }
+.template-picker small { display: flex; align-items: center; gap: 3px; padding: 3px 7px; color: var(--purple); background: #f2eeff; border-radius: 8px }
+.template-picker small svg, .mode-picker button svg { width: 14px; height: 14px }
 .sharing, .recents > div, dialog .remember { display: flex; align-items: center; gap: 10px }
 .sharing { gap: 20px }
 .sharing svg { width: 108px; height: 108px }

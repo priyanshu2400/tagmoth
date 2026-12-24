@@ -63,7 +63,7 @@ const shared = document.getElementById('shared-page')
 if (shared) {
   root.render(<Viewer {...JSON.parse(shared.textContent!)} />)
 } else if (location.pathname === '/editor' || location.pathname === '/manage') {
-  document.title = 'HTML editor · Tagmoth'
+  document.title = 'Code editor · Tagmoth'
   import('./App').then(({ default: App }) => root.render(<App />))
 } else {
   import('./Landing').then(({ default: Landing }) => root.render(<Landing />))

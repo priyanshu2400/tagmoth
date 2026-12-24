@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Check, Clock3, Clipboard, CodeXml,
-  Eye, FileUp, KeyRound, Link2, Menu, MousePointer2, Sparkles, X,
+  ArrowRight, ArrowLeft, ArrowUpRight, Check, Clipboard, CodeXml, Eye, FileUp,
+  KeyRound, LayoutGrid, Link2, Maximize2, Menu, Sparkles, X, Zap,
 } from 'lucide-react'
 import Frame from './Frame'
-import { InteractivePage } from './Interactive'
+import { InteractiveFrame, InteractivePage } from './Interactive'
 import { maxSizeLabel } from './limits'
 import { findTemplate, promptFor, templates } from './templates'
 import './landing.css'
@@ -13,14 +13,16 @@ const github = 'https://github.com/priyanshu2400/tagmoth'
 
 function Header() {
   const [open, setOpen] = useState(false)
-  return <header className="site-nav wrap">
+  return <header className="site-nav wrap" onKeyDown={e => { if (e.key === 'Escape') setOpen(false) }}>
     <a className="brand" href="/"><img src="/mark.svg" alt="" />Tagmoth</a>
     <nav className={open ? 'open' : ''} onClick={() => setOpen(false)} aria-label="Main">
-      <a href="/examples">Examples</a>
+      <a href="/examples">Templates</a>
       <a href="/#how">How it works</a>
-      <a href="/#prompts">AI prompts</a>
-      <a href={github} target="_blank" rel="noreferrer">GitHub <ArrowUpRight /></a>
+      <a href="/#prompts"><Sparkles />AI prompts</a>
+      <a href="/#guide">FAQ</a>
+      <a className="mobile-manage" href="/manage">Manage page</a>
     </nav>
+    <a className="manage-link" href="/manage"><KeyRound />Manage page</a>
     <a className="cta dark" href="/editor">Open editor <ArrowUpRight /></a>
     <button className="mobile-menu" aria-label="Toggle menu" aria-expanded={open} onClick={() => setOpen(!open)}>
       {open ? <X /> : <Menu />}
@@ -46,58 +48,68 @@ function Copy({ text, label, className }: { text: string; label: string; classNa
 }
 
 function Showcase() {
-  const featured = findTemplate('alpine-days')!
-  const path = '/examples/' + featured.slug
+  const game = findTemplate('cloud-hop')!
   return <div className="showcase">
-    <div className="back-sheet" />
-    <a className="front-sheet" aria-label="Preview Alpine Days" href={path}>
-      <div className="browser-bar"><i /><i /><i /><span>alpine-days.html</span><ArrowUpRight /></div>
-      <div className="miniature" inert><Frame source={featured.html} /></div>
-    </a>
-    <div className="snippet" aria-hidden="true">
-      <div><i /><i /><i /></div>
-      <code>&lt;h1&gt;<b>Alpine Days</b>&lt;/h1&gt;</code>
-      <code>&lt;p&gt;<b>A travel journal</b>&lt;/p&gt;</code>
+    <i className="pixel" aria-hidden="true" /><i className="pixel" aria-hidden="true" />
+    <div className="demo-window">
+      <div className="browser-bar">
+        <div aria-hidden="true"><i /><i /><i /></div>
+        <span><CodeXml />cloud-hop.html</span>
+        <a href="/examples/cloud-hop" aria-label="Expand Cloud Hop"><Maximize2 /></a>
+      </div>
+      <div className="demo-screen"><InteractiveFrame source={game.html} autoFocus={false} /></div>
+      <div className="demo-controls">
+        <strong>Live demo</strong><span>Tap or press <kbd>Space</kbd> to jump</span>
+        <a href="/editor?template=cloud-hop">Edit code <ArrowUpRight /></a>
+      </div>
     </div>
-    <Copy className="copy-sample" text={location.origin + path} label="Copy example link" />
-    <MousePointer2 className="pointer" aria-hidden="true" />
-    <div className="accent" aria-hidden="true">✦</div>
-    <div className="twinkle" aria-hidden="true">✦</div>
   </div>
 }
 
 function Hero() {
-  return <section className="hero wrap">
-    <div className="intro">
-      <h1>Turn HTML into<br />a <em>live link.</em></h1>
-      <p>Paste HTML from your AI chat or upload a file. Share a static page or an interactive JavaScript demo in seconds.</p>
-      <div className="actions">
-        <a href="/editor" className="cta purple">Start publishing <ArrowRight /></a>
-        <a href="#gallery" className="explore">See examples <ArrowDown /></a>
+  return <section className="hero">
+    <div className="wrap">
+      <div className="intro">
+        <a className="announcement" href="/examples?type=interactive"><Zap />Now with JavaScript <ArrowRight /></a>
+        <h1>One file.<br /><em>One live link.<svg viewBox="0 0 260 18" aria-hidden="true">
+          <path d="M4 15Q110 -4 255 10" />
+        </svg></em></h1>
+        <p>Turn HTML, CSS, and JavaScript into a shareable website, game, or demo. Paste your code or upload a single HTML file.</p>
+        <div className="actions">
+          <a href="/editor" className="cta purple">Start creating <ArrowRight /></a>
+          <a href="#gallery" className="cta secondary"><LayoutGrid />Browse templates</a>
+        </div>
+        <div className="benefits"><Check />Free to use <Check />No sign-up required</div>
       </div>
-      <div className="benefits"><Check /> Free to use <Check /> No sign-up required</div>
+      <Showcase />
     </div>
-    <Showcase />
   </section>
 }
 
 function Gallery({ all }: { all: boolean }) {
+  const [filter, setFilter] = useState(new URLSearchParams(location.search).get('type') === 'interactive' ? 'Interactive' : 'All')
+  const shown = all ? templates.filter(t => filter === 'All' || (filter === 'Interactive') === !!t.interactive) : templates.slice(0, 3)
   return <section id="gallery" className="gallery wrap">
     <div className="section-title">
-      {all ? <h1>Example gallery</h1> : <h2>Made with Tagmoth</h2>}
-      {all ? <a href="/"><ArrowLeft /> Home</a> : <a href="/examples">View all examples <ArrowRight /></a>}
+      {all ? <h1>Templates</h1> : <h2>Start with a template</h2>}
+      {all ? <div className="filters" role="group" aria-label="Template type">
+        {['All', 'Interactive', 'Static'].map(type =>
+          <button key={type} aria-pressed={filter === type} onClick={() => setFilter(type)}>{type}</button>)}
+      </div> : <a href="/examples">View all templates <ArrowRight /></a>}
     </div>
     <div className="cards">
-      {(all ? templates : templates.slice(0, 3)).map(template =>
+      {shown.map(template =>
         <article key={template.slug}>
-          <a className="thumbnail miniature" href={'/examples/' + template.slug} aria-label={'Preview ' + template.title}>
-            <div inert><Frame source={template.html} /></div>
-            {template.interactive && <b className="js-badge">Interactive</b>}
+          <a className="thumbnail" href={'/examples/' + template.slug} aria-label={'Preview ' + template.title}>
+            <div inert className="miniature">
+              {template.interactive ? <InteractiveFrame source={template.html} autoFocus={false} /> : <Frame source={template.html} />}
+            </div>
             <span><Eye /> Preview</span>
           </a>
           <div className="caption">
             <h3><a href={'/examples/' + template.slug}>{template.title}</a></h3>
-            <a href={'/editor?template=' + template.slug}>Use template <ArrowUpRight /></a>
+            {template.interactive && <small><Zap />Interactive</small>}
+            <a href={'/editor?template=' + template.slug} aria-label={'Use template ' + template.title}><span>Use template</span><ArrowUpRight /></a>
           </div>
         </article>
       )}
@@ -109,9 +121,9 @@ function How() {
   return <section className="how wrap" id="how">
     <h2>How it works</h2>
     <div className="steps">
-      <div><FileUp /><h3>Bring your HTML</h3><p>Paste a snippet, drop in a single HTML file up to {maxSizeLabel}, or customize an example.</p></div>
-      <div><CodeXml /><h3>Make it yours</h3><p>Preview on desktop or phone. For inline JavaScript, choose Interactive and press Run preview.</p></div>
-      <div><Clock3 /><h3>Choose how long to share</h3><p>Publish for an hour, a day or a week. Save your private key to update, restore or delete the page.</p></div>
+      <div><FileUp /><h3>Bring your code</h3><p>Paste code, drop in one HTML file up to {maxSizeLabel}, or start with a template.</p></div>
+      <div><CodeXml /><h3>Try it out</h3><p>Preview on desktop or mobile. For inline JavaScript, choose Interactive and select Run preview.</p></div>
+      <div><Link2 /><h3>Share your link</h3><p>Pick a custom address and publish for an hour, a day, or a week. Save your private key to make changes later.</p></div>
     </div>
   </section>
 }
@@ -181,13 +193,13 @@ export default function Landing() {
     const section = document.getElementById(location.hash.slice(1))
     section?.scrollIntoView()
     if (example || gallery || docs) {
-      document.title = (example?.title ?? (gallery ? 'Examples' : 'Help')) + ' · Tagmoth'
+      document.title = (example?.title ?? (gallery ? 'Templates' : 'Help')) + ' · Tagmoth'
     }
   }, [docs, example, gallery])
 
   if (example) return <main className="landing expanded-example">
     <div className="example-tools">
-      <a href="/examples"><ArrowLeft /> Examples</a>
+      <a href="/examples"><ArrowLeft /> Templates</a>
       <strong>{example.title}</strong>
       <a className="cta purple" href={'/editor?template=' + example.slug}>Use template <ArrowUpRight /></a>
     </div>

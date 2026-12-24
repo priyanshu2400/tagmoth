@@ -127,6 +127,37 @@ async function checkLinks() {
   console.log('Contact links, rejected schemes, cancellation, keyboard and isolated new tabs passed.')
 }
 
+async function checkHome() {
+  await page.goto(app + '/')
+  const game = page.locator('.demo-screen').frameLocator('iframe')
+  await game.getByRole('button', { name: /PLAY/ }).waitFor()
+  for (const width of [1280, 820, 375, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+  assert(await page.evaluate(() => document.activeElement !== document.querySelector('.demo-screen iframe')))
+  await game.getByRole('button', { name: /PLAY/ }).click()
+  await page.keyboard.press('Space')
+  await game.getByRole('button', { name: /PLAY AGAIN/ }).waitFor()
+  await page.getByRole('link', { name: 'Edit code' }).click()
+  await frame.getByRole('button', { name: /PLAY/ }).waitFor()
+  assert.equal(await button('Interactive').getAttribute('aria-pressed'), 'true')
+  await button('Templates').click()
+  await page.getByRole('button', { name: /Focus timer/ }).click()
+  await frame.getByRole('button', { name: 'Start' }).click()
+  await frame.getByRole('button', { name: 'Pause' }).click()
+  await frame.getByRole('button', { name: 'Take a break' }).click()
+  await frame.getByText('05:00').waitFor()
+  await page.goto(app + '/examples?type=interactive')
+  await button('Interactive').waitFor()
+  assert.equal(await page.getByRole('article').count(), 3)
+  await button('Static').click()
+  assert.equal(await page.getByRole('article').count(), 6)
+  await button('All').click()
+  assert.equal(await page.getByRole('article').count(), 9)
+  console.log('Homepage, mobile layout, game, timer and template filtering passed.')
+}
+
 async function checkBakery() {
   await page.setViewportSize({ width: 375, height: 760 })
   await page.goto(app + '/examples/menu')
@@ -205,11 +236,12 @@ try {
     await checkSandbox()
     await checkLinks()
   }
+  await checkHome()
   await checkBakery()
   await page.goto(app + '/examples/palette')
   await usePalette()
   await page.getByRole('link', { name: /Use template/ }).click()
-  await button('Run preview').click()
+  await button('Stop').waitFor()
   await usePalette()
   await page.getByLabel('Expires in').selectOption('1h')
   await button('Publish page').click()

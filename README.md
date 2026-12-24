@@ -1,10 +1,10 @@
 # Tagmoth
 
-[Try Tagmoth](https://tagmoth-app.pages.dev/) · [Browse examples](https://tagmoth-app.pages.dev/examples) · [Open the editor](https://tagmoth-app.pages.dev/editor) · [Build and test runs](https://github.com/priyanshu2400/tagmoth/actions)
+[Try Tagmoth](https://tagmoth-app.pages.dev/) · [Browse templates](https://tagmoth-app.pages.dev/examples) · [Open the editor](https://tagmoth-app.pages.dev/editor) · [Build and test runs](https://github.com/priyanshu2400/tagmoth/actions)
 
-Publish a single HTML file, share a temporary link or QR code, and update or restore the page at the same URL. No account required.
+**One file. One live link.** Publish a website, game or demo with HTML, CSS and inline JavaScript. Share a temporary link or QR code and update or restore the page at the same URL. No account required.
 
-Try the [interactive color palette](https://tagmoth-app.pages.dev/examples/palette) or start with a portfolio, invitation, café menu, report, résumé or travel journal. Each example opens as editable HTML with its assets embedded. You can also copy a prompt into your preferred AI chat and paste the result into the editor. Tagmoth makes no AI service calls.
+Play [Cloud Hop](https://tagmoth-app.pages.dev/examples/cloud-hop), try the [focus timer](https://tagmoth-app.pages.dev/examples/timer) or [color palette](https://tagmoth-app.pages.dev/examples/palette). You can also start with a portfolio, invitation, café menu, report, résumé or travel journal. Each example opens as editable HTML with its assets embedded. You can also copy a prompt into your preferred AI chat and paste the result into the editor. Tagmoth makes no AI service calls.
 
 ## Customize your link
 
@@ -16,7 +16,7 @@ Published pages open full screen. Select the three dots in the bottom-right corn
 
 **Static** is the default for new uploads and older links. It displays sanitized HTML, inline CSS and embedded images. Scripts and form controls are removed from this view.
 
-**Interactive** supports self-contained JavaScript, including buttons, calculators and canvas drawings. Choose **Run preview** to execute scripts in the editor. Editing stops the run. Published interactive pages and interactive examples start in the visitor’s browser as soon as they open. **Stop** discards the frame and its state. **Restart** starts a fresh run.
+**Interactive** supports self-contained JavaScript, including buttons, calculators and canvas drawings. Bundled interactive templates start automatically in the editor. Choose **Run preview** for your own code. Editing stops the run. Published interactive pages and interactive examples start in the visitor’s browser as soon as they open. **Stop** discards the frame and its state. **Restart** starts a fresh run.
 
 The sandbox blocks external scripts, fetch requests, form submissions, pop-ups and access to the parent document. Only run code you trust. A page can still display misleading content or freeze a tab. Close the tab if it stops responding. Never enter sensitive details. Downloaded HTML contains the original source and runs outside this sandbox when opened locally.
 

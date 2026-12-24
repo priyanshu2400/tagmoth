@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cloud Hop</title>
+  <meta name="description" content="Hop between floating islands, collect coins and see how far you can go.">
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; display: grid; place-items: center; min-height: 100dvh; background: #29214e; color: white; font-family: monospace }
+    main { position: relative; width: min(100vw, 177.778dvh); aspect-ratio: 16/9; container-type: inline-size; overflow: hidden; background: linear-gradient(#9d9fff, #ffbdac); text-align: center }
+    canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; touch-action: manipulation }
+    main:focus-visible { outline: 3px solid #fff; outline-offset: -4px }
+    button { cursor: pointer; font: bold 3.1cqw/1 monospace; color: #39214c; background: #ffdf56; border: .54cqw solid #3c2459; border-radius: 1.5cqw; padding: 1.6cqw 4cqw 1.8cqw; box-shadow: inset 0 .55cqw #fff7a3, inset 0 -.65cqw #ffa327, 0 .8cqw #462560; position: absolute; top: 48%; left: 50%; transform: translateX(-50%); white-space: nowrap; letter-spacing: .02em }
+    button:hover, button:focus-visible { background: #fff17f; margin-top: -.4cqw }
+    button:active { margin-top: .4cqw }
+    p { font: bold 4cqw monospace; padding: 10cqw 0; margin: 0 }
+  </style>
+</head>
+<body>
+  <main tabindex="0" aria-label="Cloud Hop. Press space or tap to jump across gaps and collect coins.">
+    <p>Cloud Hop<br>Run the preview to play.</p>
+    <canvas width="320" height="180" aria-label="Cloud Hop game"></canvas>
+    <button hidden>▶ PLAY</button>
+  </main>
+  <script>
+    // Customize the jump height, speed and colors, then play your version.
+    const gravity = 415, jump = 191, speed = 91
+    const stage = document.querySelector('main')
+    const canvas = document.querySelector('canvas')
+    const play = document.querySelector('button')
+    stage.querySelector('p').remove()
+    play.hidden = false
+    const pen = canvas.getContext('2d')
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+    const ink = '#382455'
+    let seed = 728
+    function rand() {
+      seed = seed * 16807 % 2147483647
+      return seed / 2147483647
+    }
+    function box(x, y, w, h, color) {
+      pen.fillStyle = color
+      pen.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h))
+    }
+    function disc(x, y, radius, color) {
+      for (let i = -radius; i <= radius; i++) {
+        const span = Math.round(Math.sqrt(radius * radius - i * i))
+        box(x - span, y + i, 2 * span + 1, 1, color)
+      }
+    }
+    function sparkle(x, y, r) {
+      box(x-r, y, 2*r+1, 1, '#fff9c2')
+      box(x, y-r-1, 1, 2*r+3, 'white')
+      if (r > 2) box(x-1,y-1,3,3,'white')
+    }
+    function cloud(x, y, size) {
+      const shapes = [[-4,0,1],[-2.6,-.5,1.35],[-1.1,-1.2,1.7],[.3,-.65,1.25],[1.6,-.35,1.1],[2.7,.15,.8]]
+      for (const [dy,color] of [[0,'#fffbde'],[.5,'#ffe1d6'],[1,'#ffcad8']]) {
+        for (const [cx,cy,r] of shapes) disc(x + (cx-dy*.3)*size, y+(cy+dy)*size, Math.round(r*size),color)
+      }
+      box(x-5.6*size,y+.45*size,10*size,size,'#ffcad8')
+      box(x-6.5*size,y+size,12*size,.5*size,'#ffe1d6')
+    }
+    function pine(x,y,h,color) {
+      box(x-1,y-h,2,h,color)
+      for (let i=1; i<h; i+=2) {
+        const w = Math.floor(i*.28 + Math.sin(i*.55)*1.8)
+        box(x-w,y-h+i,w*2+1,3,color)
+      }
+    }
+    const sky = pen.createLinearGradient(0,0,0,141)
+    sky.addColorStop(0,'#7675fd')
+    sky.addColorStop(.38,'#b69cff')
+    sky.addColorStop(.75,'#ffc4d8')
+    sky.addColorStop(1,'#ffd398')
+
+    function landscape(time, distance) {
+      box(0,0,320,180,sky)
+      seed = 538
+      for (let i=0;i<76;i++) {
+        const x = rand()*320, y = rand()*96
+        if (i%8===0) sparkle(x,y,1+Math.round(1+Math.sin(time*2+i)))
+        else box(x,y,1,1,'#fff8')
+      }
+      disc(255,87,21,'#fff0bb')
+      disc(255,87,19,'#fff7d2')
+      for (const [x,y,s] of [[11,53,8],[303,37,5],[76,84,6],[282,101,10],[13,104,12],[129,115,7],[190,106,4]]) {
+        cloud(x+Math.sin(time*.18+x)*4,y,s)
+      }
+      for (const [layer,color] of ['#b488e2','#9270d0','#7053ad','#513b8e'].entries()) {
+        const offset = distance*(layer+1)*.16
+        for (let x=0;x<322;x+=2) {
+          const n = Math.floor((x+offset)/2)
+          const ridge = Math.abs(Math.sin(n*.035+layer*3.5))*.68 + Math.abs(Math.sin(n*.103+layer))*.18
+          const y = 105 + layer*16 + ridge*31 + Math.sin(n*3)*1.5
+          box(x,y,2,180-y,color)
+          if(layer>0 && n%3===0) pine(x,y+4,9+Math.sin(n*7)*4+layer*2,color)
+        }
+      }
+    }
+    function island(x,y,w,index) {
+      seed = index*17+37
+      box(x,y,w,65,'#392651')
+      box(x+1,y+2,w-2,63,'#674379')
+      for(let j=0;j<6;j++) for(let i=2;i<w-6;i+=8){
+        const color=['#95577e','#56356d','#784782','#41295d'][Math.floor(rand()*4)]
+        box(x+i,y+9+j*7,4+rand()*4,3+rand()*4,color)
+      }
+      for(let i=1;i<w-3;i+=4){
+        const h=rand()*8
+        box(x+i,y+5,4,h+3,'#392651')
+        box(x+i,y+4,4,h+2,'#227271')
+        box(x+i,y+4,3,h,'#40ad79')
+        box(x+i,y-1,2,2+rand()*3,'#c2f34b')
+        if (rand()<.12) {
+          const length = 10+rand()*18
+          box(x+i,y+7,1,length,'#184864')
+          for(let v=0;v<length;v+=4) box(x+i-(v%8?1:0),y+7+v,2,3,'#38b58d')
+        }
+      }
+      box(x,y,w,1,'#25586a')
+      box(x,y+1,w,6,'#3ba875')
+      box(x+1,y+1,w-2,3,'#99e847')
+      box(x+1,y+1,w-2,1,'#e2ff89')
+      for(let i=2;i<w-4;i+=3) {
+        box(x+i,y+3+rand()*3,2,2,rand()>.5?'#75d549':'#1e8365')
+        if(rand()<.22){
+          box(x+i,y-5,1,6,'#26825e')
+          box(x+i-1,y-2,3,1,'#55ba50')
+          disc(x+i,y-5,2,rand()>.5?'#ff76b1':'#fff7eb')
+          box(x+i,y-5,1,1,'#ffb200')
+        }
+      }
+    }
+
+    const bunny = [
+      '  ##   ##   ',
+      ' #ww# #ww#  ',
+      ' #wp# #wp#  ',
+      ' #wp###wp#  ',
+      ' #wwwwwww#  ',
+      '#wwwwwwwww# ',
+      '#wwww#www## ',
+      '#wwpp#wwww# ',
+      '#swwwwwwww# ',
+      ' #sswwwww#  ',
+      '  #rrrrr#   ',
+      '##rrwwwww#  ',
+      '#w#sww#ww#  ',
+      ' #ssw#www#  ',
+      ' #ww# #ww#  ',
+      '  ##   ##   ',
+    ]
+    function rabbit(x, y) {
+      const colors = {'#':ink,w:'#fffcff',s:'#ccc6ff',r:'#ff536f',p:'#ffa8c9'}
+      bunny.forEach((row,j)=>[...row].forEach((c,i)=>{
+        if(colors[c]) box(x+2*i-11,y-32+2*j,2,2,colors[c])
+      }))
+    }
+    function coin(x,y,t) {
+      const w = Math.round(4.5+1.5*Math.cos(t*3+x*.01))
+      box(x-w,y-5,w*2+1,11,'#91412f')
+      box(x-w+2,y-7,w*2-3,15,'#91412f')
+      box(x-w+1,y-5,w*2-1,10,'#ffad0c')
+      box(x-w+2,y-6,w*2-3,12,'#ffdd24')
+      box(x-w+1,y-4,1,6,'#fff8ab')
+      if(w>2)box(x,y-3,2,7,'#f38b0e')
+      box(x-w+2,y-5,w,2,'#fff991')
+    }
+
+    // Each number is a row in our chunky 7-pixel type.
+    const letters = {
+      C:[62,127,99,96,96,96,99,127,62], l:[6,6,6,6,6,6,6,7,3],
+      o:[0,0,62,127,99,99,99,127,62], u:[0,0,99,99,99,99,99,127,63],
+      d:[3,3,63,127,99,99,99,127,63], H:[99,99,99,127,127,99,99,99,99],
+      p:[0,0,126,127,99,99,99,127,126,96,96],
+    }
+    function logo(t) {
+      const y = 40+Math.round(1.2*Math.sin(t*2))
+      for (const [dy,edge,color] of [[5,2,'#352057'],[3,2,'#352057'],[0,2,'#352057'],[3,0,'#8459c7'],[1,0,'#d7cdff'],[0,0,'#ffffff']]) {
+        let x = 59
+        for(const ch of 'Cloud Hop'){
+          if(ch===' ') {x+=11;continue}
+          if(ch==='l') x-=12
+          letters[ch].forEach((row,j)=>{
+            for (let i=0;i<7;i++) if(row & (64>>i))
+              box(x+i*3-edge,y+j*3+dy-edge,3+2*edge,3+2*edge,color)
+          })
+          x+=26
+        }
+      }
+      sparkle(51,y+4,4)
+      sparkle(269,y+13,5)
+      sparkle(262,y+3,2)
+    }
+
+    let state = 'ready', distance, score, y, vy, ground, path, last, elapsed = 0
+    function reset() {
+      distance = score = vy = 0
+      y = 143
+      ground = true
+      path = [{x:-10, w:114, y:143}, {x:151, w:63, y:151}, {x:254, w:105, y:133}]
+    }
+    function act() {
+      if (state !== 'playing') {
+        reset()
+        state = 'playing'
+        play.hidden = true
+        stage.focus({ preventScroll: true })
+      } else if (ground) {
+        vy = -jump
+        ground = false
+      }
+    }
+    play.onclick = act
+    canvas.onclick = act
+    stage.addEventListener('keydown', e => {
+      if (['Space','ArrowUp','Enter'].includes(e.code)) {
+        e.preventDefault()
+        if (!e.repeat) act()
+      }
+    })
+    function update(dt) {
+      const velocity = Math.min(122,speed+distance/120)
+      distance += velocity * dt
+      const end = path[path.length-1]
+      if (end.x+end.w-distance<340) {
+        path.push({x:end.x+end.w+34+Math.random()*16, w:70+Math.random()*42,
+          y:Math.round(Math.max(122,Math.min(155,end.y+Math.random()*30-15)))})
+      }
+      if (path[0].x+path[0].w<distance-30) path.shift()
+      const previous = y
+      vy += gravity*dt
+      y += vy*dt
+      ground = false
+      for (const tile of path) {
+        const left = tile.x-distance
+        if (left<60 && left+tile.w>46 && previous<=tile.y && y>=tile.y) {
+          y = tile.y
+          vy = 0
+          ground = true
+        }
+        if (!tile.taken && tile.x>0 && Math.abs(left+tile.w/2-53)<12 && Math.abs(tile.y-30-(y-15))<21) {
+          score++
+          tile.taken = true
+        }
+      }
+      if (y>215) {
+        state = 'over'
+        play.textContent = '↻ PLAY AGAIN'
+        play.hidden = false
+      }
+    }
+    function draw(now) {
+      if (state === 'ready' && now - last < 32 && !reduce.matches) {
+        animation = requestAnimationFrame(draw)
+        return
+      }
+      const dt = Math.min((now - (last || now))/1000, .035)
+      last = now
+      const idle = reduce.matches && state !== 'playing'
+      if (!idle) elapsed += dt
+      if (state === 'playing') update(dt)
+      landscape(elapsed,distance)
+      for(const tile of path) {
+        const left = tile.x-distance
+        island(left,tile.y,tile.w,Math.floor(tile.x)+12)
+        if (!tile.taken && tile.x>0 && state !== 'ready')
+          coin(left+tile.w/2,tile.y-30+2*Math.sin(elapsed*4),elapsed)
+      }
+      if (state === 'ready') {
+        logo(elapsed)
+        for (let n=0;n<3;n++) coin(221+n*21,106-(n===1?9:0)+Math.sin(elapsed*3+n)*2,elapsed)
+        sparkle(271,98,2)
+      } else {
+        box(8,8,62,18,ink)
+        coin(18,17,elapsed)
+        pen.fillStyle = 'white'
+        pen.font = 'bold 12px monospace'
+        pen.fillText(String(score).padStart(3,'0'),30,21)
+        if (state==='over') {
+          pen.textAlign='center'
+          pen.font='bold 20px monospace'
+          pen.fillStyle=ink
+          pen.fillText(score+' COINS',160,69)
+          pen.textAlign='left'
+        } else if(distance<160) {
+          box(96,47,128,17,ink)
+          pen.fillStyle='white'
+          pen.font='bold 10px monospace'
+          pen.fillText('TAP / SPACE TO HOP',106,59)
+        }
+      }
+      rabbit(53,y-(ground?Math.round(Math.abs(Math.sin(elapsed*(state==='playing'?15:3)))*2):0))
+      if (!idle && state!=='over') animation = requestAnimationFrame(draw)
+      else animation = 0
+    }
+    let animation = 0
+    function resume() {
+      if (!animation) animation = requestAnimationFrame(draw)
+    }
+    stage.addEventListener('click',resume)
+    stage.addEventListener('keydown',resume)
+    reduce.addEventListener('change',resume)
+    new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) resume()
+      else {
+        cancelAnimationFrame(animation)
+        last = animation = 0
+      }
+    }).observe(stage)
+    reset()
+    resume()
+  </script>
+</body>
+</html>

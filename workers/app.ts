@@ -157,7 +157,7 @@ export default {
     try {
       if (path === '/sandbox' && request.method === 'GET') return sandboxResponse()
       const appRoute = ['/', '/editor', '/manage', '/docs', '/examples'].includes(path)
-      const example = /^\/examples\/(portfolio|invitation|menu|report|resume|alpine-days|palette)$/.test(path)
+      const example = /^\/examples\/(portfolio|invitation|menu|report|resume|alpine-days|palette|timer|cloud-hop)$/.test(path)
       if ((appRoute || example) && request.method === 'GET') {
         const shell = await env.ASSETS.fetch(new URL('/', request.url))
         return shell.ok ? htmlResponse(shell.body, origin) : shell

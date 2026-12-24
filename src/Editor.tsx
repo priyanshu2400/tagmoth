@@ -4,6 +4,7 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { html } from '@codemirror/lang-html'
 import { syntaxHighlighting, HighlightStyle } from '@codemirror/language'
 import { tags } from '@lezer/highlight'
+import { Transaction } from '@codemirror/state'
 
 const colors = HighlightStyle.define([
   { tag: [tags.tagName, tags.angleBracket], color: '#ac3060' },
@@ -23,12 +24,14 @@ export function Editor({ source, onEdit }: { source: string; onEdit: (v: string)
       doc: source,
       extensions: [
         html(), lineNumbers(), history(), drawSelection(),
-        placeholder('Paste your HTML here…'),
+        placeholder('Paste your code here…'),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         syntaxHighlighting(colors),
         EditorView.contentAttributes.of({ 'aria-label': 'HTML source', spellcheck: 'false' }),
         EditorView.updateListener.of(update => {
-          if (update.docChanged) onEdit(update.state.doc.toString())
+          if (update.docChanged && update.transactions.some(t => !t.annotation(Transaction.remote))) {
+            onEdit(update.state.doc.toString())
+          }
         }),
       ],
     })
@@ -39,7 +42,11 @@ export function Editor({ source, onEdit }: { source: string; onEdit: (v: string)
   useEffect(() => {
     const view = current.current
     if (view && view.state.doc.toString() !== source) {
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: source }, selection: { anchor: 0 } })
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: source },
+        selection: { anchor: 0 },
+        annotations: Transaction.remote.of(true),
+      })
       view.scrollDOM.scrollTo(0, 0)
     }
   }, [source])

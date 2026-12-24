@@ -25,7 +25,7 @@ async function expectRejected(body, ttl, expected) {
   await status(response, expected)
 }
 
-const examples = ['portfolio', 'invitation', 'menu', 'report', 'resume', 'alpine-days', 'palette']
+const examples = ['portfolio', 'invitation', 'menu', 'report', 'resume', 'alpine-days', 'palette', 'timer', 'cloud-hop']
 for (const path of ['/', '/editor', '/examples', '/manage', '/docs', ...examples.map(slug => '/examples/' + slug)]) {
   await status(await fetch(base + path), 200)
 }
