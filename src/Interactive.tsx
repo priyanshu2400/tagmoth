@@ -39,8 +39,8 @@ export function InteractiveFrame({ source, preview = false, autoFocus = true }: 
 export function RunButton({ running, toggle, preview = false }: {
   running: boolean; toggle: () => void; preview?: boolean
 }) {
-  return <button type="button" onClick={toggle} className={running ? 'stop-run' : 'primary start-run'}>
-    {running ? <><Square /> Stop</> : <><Play />{preview ? 'Run preview' : 'Restart'}</>}
+  return <button type="button" onClick={toggle} className={running ? 'outline stop-run' : 'primary start-run'}>
+    {running ? <><Square />Stop</> : <><Play />{preview ? 'Run preview' : 'Restart'}</>}
   </button>
 }
 

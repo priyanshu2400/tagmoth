@@ -1,107 +1,195 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  ArrowUpRight, Check, ChevronDown, CircleHelp, ClipboardPaste, Clock3, CodeXml,
-  Copy, Download, Expand, LayoutGrid, KeyRound, Monitor, RefreshCcw, Send, ShieldCheck,
-  Smartphone, Trash2, Upload, X, Eye, Minimize2, Plus, Zap, FileCode2,
+  ClipboardPaste, CodeXml, Copy as CopyIcon, Download, Expand, Eye, History as HistoryIcon, ImagePlus, KeyRound,
+  LayoutGrid, Minimize2, Monitor, Plus, RectangleHorizontal, Search, Send, Smartphone, Tablet, Trash2, Upload, X,
 } from 'lucide-react'
-import { findTemplate, templates } from './templates'
-import { RecentLinks, RememberLink, forgetLink } from './Recent'
+import { findTemplate, templates, type Template } from './templates'
 import { maxBytes, maxSizeLabel, type Lifetime, type PageMode } from './limits'
 import { InteractiveFrame, RunButton } from './Interactive'
-import { api, type Page, type History } from './api'
-import { Editor } from './Editor'
+import { api, ApiError, type History, type Page } from './api'
+import { Editor, type EditorHandle } from './Editor'
+import { checkPage } from './check'
+import { Checks } from './Checks'
+import { KeyBox } from './Keys'
+import { Header } from './Site'
+import { CopyButton, formatTime, Modal, save, timeLeft } from './ui'
+import {
+  addLoose, dropLoose, forgetPage, pageName, readDraft, readLoose, readSession, takeHandoff, writeDraft, writeSession,
+  type Draft, type Session,
+} from './storage'
 import Frame from './Frame'
 import ShareForm from './ShareForm'
 import type { ShareDetails } from './address'
 
-const QRCode = lazy(() => import('qrcode.react').then(module => ({ default: module.QRCodeSVG })))
+const Share = lazy(() => import('./Share'))
 const bytes = (text: string) => new TextEncoder().encode(text).length
-const initial = findTemplate(new URLSearchParams(location.search).get('template'))
-const initialModal = location.pathname === '/manage' ? 'manage' : null
+const versionLimit = 5
+// Null fills the panel. The others show the real width, scaled to fit.
+const devices = [
+  ['Fit', null, RectangleHorizontal], ['Phone', 390, Smartphone], ['Tablet', 820, Tablet], ['Desktop', 1280, Monitor],
+] as const
 
-function download(source: string, fileName: string) {
-  const link = document.createElement('a')
-  link.download = fileName
-  link.href = URL.createObjectURL(new Blob([source], { type: 'text/html;charset=utf-8' }))
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+type Dialog = 'publish' | 'share' | 'delete' | 'versions' | 'templates' | 'new' | 'loose'
+type Notice = { text: string; action?: { label: string; run: () => void }; link?: string }
+
+// Work out once what this visit is for: code from the homepage, a template,
+// the page that was open before a refresh, or the last draft.
+function arrive() {
+  const handoff = takeHandoff()
+  const template = findTemplate(new URLSearchParams(location.search).get('template'))
+  const draft = readDraft('new')
+  let session = readSession()
+  if (handoff !== null || template) {
+    if (session && !session.keySaved) addLoose(session.page)
+    writeSession(null)
+    session = null
+    if (draft && !draft.pristine) writeDraft('previous', draft)
+  }
+  if (location.search) history.replaceState(null, '', '/editor')
+  return { handoff, template: handoff === null ? template : undefined, session, draft,
+    replaced: (handoff !== null || !!template) && !!draft && !draft.pristine }
 }
-const formatTime = (epoch: number) => new Date(epoch * 1000).toLocaleString(undefined, {
-  dateStyle: 'medium', timeStyle: 'short',
-})
+const arrival = arrive()
 
-function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
-  const dialog = useRef<HTMLDialogElement>(null)
+function Device({ width, children }: { width: number | null; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [space, setSpace] = useState({ width: 0, height: 0 })
   useEffect(() => {
-    const element = dialog.current!
-    element.showModal()
-    return () => element.close()
+    const observer = new ResizeObserver(([entry]) => setSpace(entry.contentRect))
+    observer.observe(box.current!)
+    return () => observer.disconnect()
   }, [])
-  return <dialog ref={dialog} aria-label={title} onCancel={e => { e.preventDefault(); close() }}>
-    <div className="dialog-heading"><h2>{title}</h2>
-      <button aria-label="Close" onClick={close}><X /></button>
-    </div>
-    {children}
-  </dialog>
-}
-
-function CopyButton({ label, value }: { label: string; value: string }) {
-  const [done, setDone] = useState(false)
-  return <button title={done ? 'Copied' : label} aria-label={done ? 'Copied' : label} onClick={async () => {
-    try {
-      await navigator.clipboard.writeText(value)
-      setDone(true)
-      setTimeout(() => setDone(false), 1800)
-    } catch {
-      window.prompt('Copy manually', value)
-    }
-  }}>{done ? <Check /> : <Copy />}</button>
+  const scale = width && space.width ? Math.min(1, space.width / width) : 1
+  return <div className={'canvas' + (width ? ' sized' : '')} ref={box}>
+    <div className="device" style={width ? {
+      width, height: space.height / scale, transform: `scale(${scale})`, left: Math.max(0, (space.width - width * scale) / 2),
+    } : undefined}>{children}</div>
+  </div>
 }
 
 export default function App() {
-  const [source, setSource] = useState(initial?.html ?? '')
-  const [preview, setPreview] = useState(initial?.html ?? '')
-  const [mode, setMode] = useState<PageMode>(initial?.interactive ? 'interactive' : 'static')
+  const start = arrival.handoff !== null ? { source: arrival.handoff, mode: 'static' as const, fileName: 'index.html' }
+    : arrival.session || arrival.template ? null : arrival.draft
+  const [source, setSource] = useState(start?.source ?? '')
+  const [preview, setPreview] = useState(start?.source ?? '')
+  const [mode, setMode] = useState<PageMode>(start?.mode ?? 'static')
+  const [fileName, setFileName] = useState(start?.fileName ?? 'index.html')
+  // An untouched template can be replaced without keeping a copy.
+  const [pristine, setPristine] = useState(!!start && 'pristine' in start && !!start.pristine)
+  const [stored, setStored] = useState<'none' | 'saved' | 'failed'>('none')
+  const [loading, setLoading] = useState(arrival.template ? 'Loading the template…' : arrival.session ? 'Opening your page…' : '')
+  const [unopened, setUnopened] = useState<Session>()
   // Only the bundled templates start automatically in the editor.
-  const [running, setRunning] = useState(!!initial?.interactive)
-  const [templateRun, setTemplateRun] = useState(0)
-  const hasScript = useMemo(() => /<script\b|\son[a-z]+\s*=/i.test(source), [source])
-  const [fileName, setFileName] = useState(initial ? initial.slug + '.html' : 'index.html')
+  const [running, setRunning] = useState(false)
+  const [runs, setRuns] = useState(0)
   const [ttl, setTTL] = useState<Lifetime>('24h')
-  const [mobile, setMobile] = useState(false)
+  const [device, setDevice] = useState<number | null>(null)
   const [expanded, setExpanded] = useState(false)
-  const [showOutput, setShowOutput] = useState(!!initial)
-  const [modal, setModal] = useState<'manage' | 'help' | 'publish' | 'published' | 'delete' | 'versions' | 'templates' | null>(initialModal)
+  const [showOutput, setShowOutput] = useState(false)
+  const [dialog, setDialog] = useState<Dialog | null>(null)
   const [page, setPage] = useState<Page>()
-  const [history, setHistory] = useState<History>()
-  const [key, setKey] = useState('')
+  const [revisions, setRevisions] = useState<History>()
+  const [keySaved, setKeySaved] = useState(true)
+  const [leaving, setLeaving] = useState(false)
+  const [loose, setLoose] = useState(readLoose)
   const [message, setMessage] = useState('')
+  const [notice, setNotice] = useState<Notice | null>(null)
   const [busy, setBusy] = useState(false)
   const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const picture = useRef<HTMLInputElement>(null)
+  const editor = useRef<EditorHandle | null>(null)
+  const earlier = useRef<Draft | null>(readDraft('previous'))
   const size = useMemo(() => bytes(source), [source])
   const oversized = size > maxBytes
-  const local = page?.url.startsWith('http://127.0.0.1:')
+  const findings = useMemo(() => checkPage(preview, mode), [preview, mode])
+  const live = revisions?.revisions.find(item => item.version === revisions.active)
+  const title = live?.title ?? ''
+  const changed = !!live && (source !== live.html || mode !== live.mode)
+  const full = revisions?.revisions.length === versionLimit
+  const untouched = page ? !changed : pristine || !source.trim()
 
   useEffect(() => {
     const timer = setTimeout(() => setPreview(oversized ? '' : source), 180)
     return () => clearTimeout(timer)
   }, [source, oversized])
 
-  useEffect(() => {
-    function escape(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !modal) setExpanded(false)
+  // Reopening a draft does not change when it was last edited.
+  const edited = useRef({ source: arrival.draft?.source, mode: arrival.draft?.mode, saved: arrival.draft?.saved ?? 0 })
+  function snapshot(): Draft {
+    if (edited.current.source !== source || edited.current.mode !== mode) edited.current = { source, mode, saved: Date.now() }
+    return { source, mode, fileName, pristine, saved: edited.current.saved, id: page?.id, generation: revisions?.generation }
+  }
+  function persist() {
+    if (loading || unopened) return true
+    if (page ? !changed : !source.trim()) {
+      writeDraft(page ? 'edit' : 'new', null)
+      setStored('none')
+      return true
     }
-    window.addEventListener('keydown', escape)
-    return () => window.removeEventListener('keydown', escape)
-  }, [modal])
+    const ok = writeDraft(page ? 'edit' : 'new', snapshot())
+    setStored(ok ? 'saved' : 'failed')
+    return ok
+  }
+  const latest = useRef({ persist, dialog, mode, risky: false, toggleRun: () => {} })
+  latest.current = { persist, dialog, mode, risky: (!!page && !keySaved) || !!loose.length, toggleRun: () => {
+    if (source.trim() && !oversized) setRunning(!running)
+  } }
+
+  useEffect(() => {
+    const timer = setTimeout(() => latest.current.persist(), 400)
+    return () => clearTimeout(timer)
+  }, [source, mode, fileName, page, revisions, loading])
+
+  useEffect(() => {
+    document.title = 'Editor | Tagmoth'
+    const leave = (event: BeforeUnloadEvent) => {
+      const kept = latest.current.persist()
+      if (!kept || latest.current.risky) event.preventDefault()
+    }
+    const hide = () => { if (document.visibilityState === 'hidden') latest.current.persist() }
+    const shortcut = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !latest.current.dialog) setExpanded(false)
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || latest.current.dialog) return
+      if (event.key.toLowerCase() === 's') {
+        event.preventDefault()
+        latest.current.persist()
+      } else if (event.key === 'Enter' && latest.current.mode === 'interactive') {
+        event.preventDefault()
+        event.stopPropagation()
+        latest.current.toggleRun()
+      }
+    }
+    window.addEventListener('beforeunload', leave)
+    document.addEventListener('visibilitychange', hide)
+    window.addEventListener('keydown', shortcut, true)
+    if (arrival.template) void loadTemplate(arrival.template, true)
+    else if (arrival.session) void resume(arrival.session)
+    else if (arrival.replaced) offerEarlier()
+    else if (arrival.draft && !arrival.draft.pristine) setNotice({
+      text: 'Your draft from ' + formatTime(arrival.draft.saved / 1000) + ' is back.',
+      action: { label: 'Start with a blank page', run: clear },
+    })
+    return () => {
+      window.removeEventListener('beforeunload', leave)
+      document.removeEventListener('visibilitychange', hide)
+      window.removeEventListener('keydown', shortcut, true)
+    }
+  }, [])
 
   function close() {
     if (busy) return
-    if (location.pathname === '/manage') window.history.replaceState(null, '', '/editor')
-    setKey('')
+    if (dialog === 'share' && !keySaved && !leaving) return setLeaving(true)
+    setLeaving(false)
     setMessage('')
-    setModal(null)
+    setDialog(null)
+  }
+  function openDialog(next: Dialog) {
+    setMessage('')
+    setLeaving(false)
+    setRunning(false)
+    setExpanded(false)
+    setDialog(next)
   }
 
   async function run(action: () => Promise<void>) {
@@ -111,253 +199,459 @@ export default function App() {
     try {
       await action()
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Please try again.')
+      setMessage(error instanceof Error ? error.message : 'Something went wrong. Try again.')
     } finally {
       setBusy(false)
     }
   }
 
+  // These run later, from a notice, so they read the current render.
+  const undo = useRef(() => {})
+  undo.current = () => {
+    const draft = earlier.current
+    if (!draft) return
+    remember()
+    setRunning(false)
+    setSource(draft.source)
+    setMode(draft.mode)
+    setFileName(draft.fileName)
+    setPristine(false)
+    setNotice(null)
+  }
+  function offerEarlier() {
+    setNotice({ text: 'Your earlier code was replaced.', action: { label: 'Bring it back', run: () => undo.current() } })
+  }
+  function remember() {
+    if (untouched) return false
+    keep(snapshot())
+    return true
+  }
+  function keep(draft: Draft) {
+    earlier.current = draft
+    writeDraft('previous', draft)
+  }
+  // A draft can be waiting while a live page is open. Do not overwrite it.
+  function waiting() {
+    const draft = page ? readDraft('new') : null
+    return draft?.pristine ? null : draft
+  }
   function edit(text: string) {
     setRunning(false)
+    setPristine(false)
     setSource(text)
   }
-
-  function replace(text: string, name = 'index.html', nextMode: PageMode = 'static') {
+  // Swaps the whole document. Work that would be lost stays one click away.
+  function replace(text: string, name = 'index.html', nextMode: PageMode = 'static', untouchedNow = false) {
     if (bytes(text) > maxBytes) throw new Error(`Choose HTML up to ${maxSizeLabel}.`)
+    const kept = text !== source && remember()
+    setRunning(false)
+    setSource(text)
     setFileName(name)
-    edit(text)
     setMode(nextMode)
-    setShowOutput(false)
+    setPristine(untouchedNow)
     setMessage('')
+    if (kept) offerEarlier()
+    else setNotice(null)
+  }
+  const clearNow = useRef(() => {})
+  clearNow.current = () => replace('')
+  function clear() { clearNow.current() }
+
+  async function loadTemplate(template: Template, arriving = false) {
+    setLoading('Loading the template…')
+    setDialog(null)
+    try {
+      const html = await template.load()
+      replace(html, template.slug + '.html', template.mode, true)
+      if (arriving && arrival.replaced) offerEarlier()
+      setRunning(template.mode === 'interactive')
+      setRuns(count => count + 1)
+      setShowOutput(true)
+    } catch {
+      setMessage('The template could not load. Check your connection and try again.')
+    } finally {
+      setLoading('')
+    }
   }
 
-  function upload(file?: File) {
-    if (!file) return
-    run(async () => {
-      if (!/\.html?$/i.test(file.name)) throw new Error('Choose an .html or .htm file.')
-      if (file.size > maxBytes) throw new Error(`Choose a file up to ${maxSizeLabel}.`)
-      replace(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()), file.name)
-    })
-  }
-
-  async function load(owner: Page) {
+  // Reads the live page. Returns its current code.
+  async function refresh(owner: Page) {
     const data = await api<History>('/' + owner.id, 'GET', owner)
     const active = data.revisions.find(item => item.version === data.active)
-    if (!active?.html) throw new Error('Could not load the current version. Please try again.')
+    if (!active?.html) throw new Error('Could not load the current version. Try again.')
     setPage({ ...owner, expires: data.expires, url: data.url })
-    setHistory(data)
-    replace(active.html, 'index.html', active.mode ?? 'static')
-    setKey('')
+    setRevisions(data)
+    return { data, active: { ...active, html: active.html } }
+  }
+
+  async function resume(session: Session) {
+    setUnopened(undefined)
+    setLoading('Opening your page…')
+    const draft = readDraft('edit')
+    const mine = draft?.id === session.page.id ? draft : null
+    try {
+      const { data, active } = await refresh(session.page)
+      if (draft && !mine) {
+        keep(draft)
+        writeDraft('edit', null)
+      }
+      setKeySaved(session.keySaved)
+      setSource(mine?.source ?? active.html)
+      setMode(mine?.mode ?? active.mode ?? 'static')
+      setFileName(mine?.fileName ?? 'index.html')
+      if (mine && (mine.source !== active.html || mine.mode !== active.mode)) setNotice({
+        text: mine.generation === data.generation ? 'Your unsaved changes are back.'
+          : 'Your unsaved changes are back. The live page has changed since you made them.',
+        action: { label: 'Use the live version instead', run: () => useLive.current() },
+      })
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) ended(mine)
+      else {
+        setUnopened(session)
+        setMessage(error instanceof Error ? error.message : 'Could not open your page. Try again.')
+      }
+    } finally {
+      setLoading('')
+    }
+  }
+  const useLive = useRef(() => {})
+  useLive.current = () => { if (live?.html) replace(live.html, 'index.html', live.mode) }
+
+  // The page is gone. Whatever is in the editor carries on as a new draft.
+  function ended(draft?: Draft | null) {
+    const other = readDraft('new')
+    if (other && !other.pristine) {
+      if (draft || source.trim()) keep(other)
+      else draft = other
+    }
+    writeSession(null)
+    writeDraft('edit', null)
+    setPage(undefined)
+    setRevisions(undefined)
+    setKeySaved(true)
+    setDialog(null)
+    if (draft) {
+      setSource(draft.source)
+      setMode(draft.mode)
+      setFileName(draft.fileName)
+    }
+    setPristine(false)
+    setNotice({ text: 'That page has expired or been deleted.' + (draft || source.trim() ? ' Your code is still here, ready to publish as a new page.' : '') })
+  }
+
+  function takeFile(file?: File) {
+    if (!file) return
+    if (file.type.startsWith('image/')) return addPicture(file)
+    void run(async () => {
+      if (!/\.html?$/i.test(file.name)) throw new Error('Choose an .html or .htm file, or a picture to add to the page.')
+      if (file.size > maxBytes) throw new Error(`Choose a file up to ${maxSizeLabel}.`)
+      const text = await file.arrayBuffer().then(data => new TextDecoder('utf-8', { fatal: true }).decode(data)).catch(() => {
+        throw new Error('This file is not saved as UTF-8 text. Save it again with UTF-8 encoding.')
+      })
+      replace(text, file.name)
+    })
+  }
+  function addPicture(file: File) {
+    void run(async () => {
+      const { imageTag } = await import('./image')
+      const tag = await imageTag(file)
+      editor.current?.insert(tag)
+      setNotice({ text: file.name + ' is now part of the page (' + Math.ceil(tag.length / 1024) + ' KiB).' })
+    })
   }
 
   function publish(details: ShareDetails, slug: string) {
-    setRunning(false)
-    run(async () => {
-      if (page && history) {
-        await api('/' + page.id + '?mode=' + mode, 'PUT', page, source, history.generation, details)
-        await load(page)
-      } else {
+    void run(async () => {
+      if (!page || !revisions) {
         const created = await api<Page>('?ttl=' + ttl + '&mode=' + mode + '&slug=' + encodeURIComponent(slug),
           'POST', undefined, source, undefined, details)
+        writeSession({ page: created, keySaved: false })
+        writeDraft('new', null)
         setPage(created)
-        setHistory({ active: 1, generation: 1, expires: created.expires, url: created.url,
+        setKeySaved(false)
+        setRevisions({ active: 1, generation: 1, expires: created.expires, url: created.url,
           revisions: [{ version: 1, created: Date.now() / 1000, html: source, mode, ...details }] })
+        setNotice(null)
+        setDialog('share')
+        return
       }
-      setModal('published')
+      try {
+        await api('/' + page.id + '?mode=' + mode, 'PUT', page, source, revisions.generation, details)
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return ended()
+        if (error instanceof ApiError && error.status === 409) {
+          const { data } = await refresh(page)
+          throw new Error(data.revisions.length === versionLimit ? 'This page already has five versions, which is the limit. Copy your code to a new page instead.'
+            : 'The page was changed somewhere else, and version ' + data.active + ' is now live. Your code is still here. Save again to replace it.')
+        }
+        throw error
+      }
+      const { data } = await refresh(page)
+      setDialog(null)
+      setNotice({ text: 'Version ' + data.active + ' is live at the same link.', link: page.url })
     })
   }
 
-  function reset() {
+  function saved() {
+    if (!page) return
+    setKeySaved(true)
+    setLeaving(false)
+    writeSession({ page, keySaved: true })
+  }
+  function startNew(copy = false) {
+    if (page && !keySaved) setLoose(addLoose(page))
+    const other = waiting()
+    if (copy && other) keep(other)
+    if (!copy && changed) remember()
+    writeSession(null)
+    if (copy) writeDraft('edit', null)
     setPage(undefined)
-    setHistory(undefined)
-    window.history.replaceState(null, '', '/editor')
-    replace('')
-    setModal(null)
+    setRevisions(undefined)
+    setKeySaved(true)
+    setDialog(null)
+    setRunning(false)
+    setMessage('')
+    setPristine(false)
+    if (copy) setNotice({ text: 'This is now a separate draft. Publishing it makes a new page with its own link and key.' })
+    else {
+      setSource(other?.source ?? '')
+      setMode(other?.mode ?? 'static')
+      setFileName(other?.fileName ?? 'index.html')
+      setShowOutput(false)
+      if (other) setNotice({ text: 'This is the draft you had before.', action: { label: 'Start with a blank page', run: clear } })
+      else if (changed) offerEarlier()
+      else setNotice(null)
+    }
   }
 
   const error = message && <div role="alert" className="error">{message}</div>
-  const badge = page && history && <button className="plain" onClick={() => setModal('versions')}>
-    <RefreshCcw />Version {history.active}</button>
+  const safe = keySaved && !loose.length
+  const publishButton = <button className="primary" onClick={() => openDialog('publish')}
+    disabled={busy || !!loading || !!unopened || !source.trim() || oversized || full || (!!page && !changed)}>
+    <Send />{page ? 'Save version' : 'Publish page'}</button>
 
   return <div className="shell">
-    <header className="top">
-      <a className="brand" href="/"><img src="/mark.svg" alt="" />Tagmoth</a>
-      <nav>
-        {page && <button onClick={() => setModal('published')}><KeyRound />Link & key</button>}
-        {page ? <button onClick={() => {
-          if (confirm('Start a new page? Save your private key first to manage this link later.')) reset()
-        }}><Plus />New page</button> :
-          <button onClick={() => { setMessage(''); setModal('manage') }}><KeyRound />Manage page</button>}
-        <button title="How it works" aria-label="How it works" onClick={() => setModal('help')}><CircleHelp /></button>
-      </nav>
-    </header>
+    <Header action={publishButton} links={<>
+      <a href="/docs">Guide</a>
+      <a href="/manage">Manage a page</a>
+    </>} />
     <main className="workspace" onDragOver={event => { event.preventDefault(); setDragging(true) }}
       onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragging(false) }}
-      onDrop={event => { event.preventDefault(); setDragging(false); upload(event.dataTransfer.files[0]) }}>
-      {dragging && <div className="drop">Drop your HTML file here</div>}
+      onDrop={event => { event.preventDefault(); setDragging(false); takeFile(event.dataTransfer.files[0]) }}
+      onPasteCapture={event => {
+        const file = [...event.clipboardData.files].find(item => item.type.startsWith('image/'))
+        if (!file) return
+        event.preventDefault()
+        event.stopPropagation()
+        addPicture(file)
+      }}>
+      <h1 className="sr-only">Editor</h1>
+      {dragging && <div className="drop"><p>Drop an HTML file to open it,<br />or a picture to add it to the page</p></div>}
+
+      {page && <section className="live-bar" aria-label="Published page">
+        <div>
+          <a href={page.url} target="_blank" rel="noreferrer">{title || pageName(page.url)}</a>
+          <span>Version {revisions?.active} is live, {timeLeft(page.expires)} left</span>
+        </div>
+        <button className={keySaved ? 'outline' : 'primary'} onClick={() => openDialog('share')}><KeyRound />{keySaved ? 'Link and key' : 'Save your key'}</button>
+        <button className="outline" onClick={() => openDialog('versions')}><HistoryIcon />Versions</button>
+        <button className="outline" onClick={() => changed || !keySaved ? openDialog('new') : startNew()}><Plus />New page</button>
+        <button className="icon" title="Delete page" aria-label="Delete page" onClick={() => openDialog('delete')}><Trash2 /></button>
+      </section>}
+      {!!loose.length && <div className="notice warn" role="status">
+        <span>You have not saved the private key for {pageName(loose[0].url)}. Closing this tab loses it.</span>
+        <button className="outline" onClick={() => openDialog('loose')}><KeyRound />Save that key</button>
+      </div>}
+
       <div className="toolbar">
         <div className="group">
-          <input hidden ref={input} type="file" accept=".html,.htm,text/html" onChange={e => {
-            upload(e.target.files?.[0]); e.target.value = ''
+          <input hidden ref={input} type="file" accept=".html,.htm,text/html" onChange={event => {
+            takeFile(event.target.files?.[0]); event.target.value = ''
           }} />
-          <button className="outline" onClick={() => input.current?.click()}><Upload />Upload HTML</button>
-          <button className="outline" onClick={() => run(async () => {
+          <input hidden ref={picture} type="file" accept="image/*" onChange={event => {
+            takeFile(event.target.files?.[0]); event.target.value = ''
+          }} />
+          <button className="outline" disabled={!!loading} onClick={() => openDialog('templates')}><LayoutGrid />Templates</button>
+          <button className="outline" disabled={!!loading} onClick={() => input.current?.click()}><Upload />Open file</button>
+          <button className="outline" disabled={!!loading} onClick={() => run(async () => {
             const text = await navigator.clipboard.readText().catch(() => '')
-            if (!text) throw new Error('Paste directly into the source editor with Ctrl+V or ⌘V.')
+            if (!text) throw new Error('Click in the code and paste with Ctrl+V or ⌘V. This browser does not let the button read your clipboard.')
             replace(text)
           })}><ClipboardPaste />Paste</button>
-          {page ? badge : <button onClick={() => setModal('templates')}><LayoutGrid />Templates</button>}
+          <button className="outline" disabled={!!loading || busy} onClick={() => picture.current?.click()}><ImagePlus />Add picture</button>
         </div>
-        <div className="group publish">
-          {page ? <button onClick={() => setModal('delete')}><Trash2 />Delete</button> :
-            <label className="lifetime"><Clock3 /><span>Expires in</span>
-              <select aria-label="Expires in" value={ttl} onChange={e => setTTL(e.target.value as Lifetime)}>
-                <option value="1h">1 hour</option>
-                <option value="24h">24 hours</option>
-                <option value="7d">7 days</option>
-              </select><ChevronDown />
-            </label>}
-          <button className="primary" onClick={() => { setRunning(false); setMessage(''); setModal('publish') }}
-            disabled={busy || !source.trim() || oversized || history?.revisions.length === 5}>
-            <Send />{busy ? 'Working…' : page ? 'Save version' : 'Publish page'}
-          </button>
+        <div className="mode-row">
+          <span role="status">{mode === 'interactive' ? 'JavaScript runs, walled off from the web.' : 'HTML and CSS only.'}</span>
+          <div className="mode-picker" role="group" aria-label="Page type">
+            {(['static', 'interactive'] as const).map(option =>
+              <button key={option} aria-pressed={mode === option} disabled={busy || !!loading}
+                onClick={() => { setMode(option); setRunning(false); setPristine(false) }}>
+                {option === 'static' ? 'Static' : 'Interactive'}
+              </button>)}
+          </div>
         </div>
       </div>
-      {!modal && error}
-      <div className="mode-row">
-        <div className="mode-picker" role="group" aria-label="Publishing mode">
-          {(['static', 'interactive'] as const).map(option =>
-            <button key={option} aria-pressed={mode === option} disabled={busy}
-              onClick={() => { setMode(option); setRunning(false) }}>
-              {option === 'static' ? <><FileCode2 />Static</> : <><Zap />Interactive</>}
-            </button>)}
-        </div>
-        <span role="status">{mode === 'interactive' ? 'JavaScript runs automatically on the published page.' :
-          hasScript ? 'JavaScript detected. Choose Interactive to enable it.' : 'HTML and CSS only. Choose Interactive for JavaScript.'}</span>
-      </div>
-      <div className="switcher">
+
+      {!dialog && !unopened && error}
+      {notice && <div className="notice" role="status">
+        <span>{notice.text}</span>
+        {notice.link && <><a className="outline" href={notice.link} target="_blank" rel="noreferrer"><Eye />Open page</a>
+          <CopyButton label="Copy link" value={notice.link} /></>}
+        {notice.action && <button className="outline" onClick={notice.action.run}>{notice.action.label}</button>}
+        <button className="icon" aria-label="Dismiss" onClick={() => setNotice(null)}><X /></button>
+      </div>}
+      {full && changed && <div className="notice warn" role="status">
+        <span>This page has all five versions it can hold.</span>
+        <button className="outline" onClick={() => startNew(true)}><CopyIcon />Copy to a new page</button>
+      </div>}
+      {!loading && <Checks findings={findings} interactive={() => { setMode('interactive'); setPristine(false) }} />}
+
+      <div className="switcher" role="group" aria-label="View">
         <button aria-pressed={!showOutput} onClick={() => { setRunning(false); setShowOutput(false) }}><CodeXml />Code</button>
         <button aria-pressed={showOutput} onClick={() => setShowOutput(true)}><Eye />Preview</button>
       </div>
-      <div className={`panels ${showOutput ? 'show-output' : ''}`}>
-        <section className="panel input">
-          <div className="panel-head">
-            <h2><CodeXml />{fileName}</h2>
-            <button title="Download HTML" aria-label="Download HTML" disabled={!source} onClick={() => download(source, fileName)}><Download /></button>
-            <CopyButton value={source} label="Copy HTML" />
-            <button title="Clear editor" aria-label="Clear editor" onClick={() => replace('')}><Trash2 /></button>
+
+      {loading ? <div className="waiting" role="status"><img src="/mark.svg" alt="" />{loading}</div>
+        : unopened ? <div className="waiting">
+          <h2>Your page did not open</h2>
+          {error}
+          <p>Your key and any unsaved changes are still in this tab.</p>
+          <div className="actions">
+            <button className="primary" onClick={() => { setMessage(''); void resume(unopened) }}>Try again</button>
           </div>
-          <Editor source={source} onEdit={edit} />
-          <div className="status"><span>{mode === 'interactive' ? 'HTML + CSS + JS' : 'HTML + CSS'}</span><span className={oversized ? 'danger' : ''}>
-            {oversized ? `${(size - maxBytes).toLocaleString()} ${size - maxBytes === 1 ? 'byte' : 'bytes'} over ${maxSizeLabel}` :
-              `${(size / 1024).toFixed(1)} KiB / ${maxSizeLabel}`}</span></div>
-        </section>
-        <section className={`panel output ${expanded ? 'full' : ''}`}>
+        </div>
+        : <div className={`panels ${showOutput ? 'show-output' : ''}`}>
+        <section className="panel input" aria-label="Code">
           <div className="panel-head">
-            <h2><span className="live" />Live preview</h2>
-            <div className="devices">
-              <button title="Desktop" aria-label="Desktop width" aria-pressed={!mobile} onClick={() => setMobile(false)}><Monitor /></button>
-              <button title="Phone" aria-label="Phone width" aria-pressed={mobile} onClick={() => setMobile(true)}><Smartphone /></button>
+            <h2>{fileName}</h2>
+            <button className="icon" title="Find in code" aria-label="Find in code" disabled={!source} onClick={() => editor.current?.find()}><Search /></button>
+            <button className="icon" title="Download HTML" aria-label="Download HTML" disabled={!source}
+              onClick={() => save(new Blob([source], { type: 'text/html;charset=utf-8' }), fileName)}><Download /></button>
+            <CopyButton icon label="Copy HTML" value={source} />
+            <button className="icon" title="Clear the code" aria-label="Clear the code" disabled={!source} onClick={clear}><Trash2 /></button>
+          </div>
+          <Editor source={source} onEdit={edit} handle={editor} />
+          <div className="status">
+            <span className={stored === 'failed' ? 'danger' : ''}>{stored === 'failed' ? 'Draft not saved. Download a copy before you leave.'
+              : stored === 'saved' ? page ? 'Changes saved in this browser' : 'Draft saved in this browser'
+              : page ? 'Same as the live page' : ''}</span>
+            <span className={oversized ? 'danger' : ''}>
+              {oversized ? `${(size - maxBytes).toLocaleString()} ${size - maxBytes === 1 ? 'byte' : 'bytes'} over ${maxSizeLabel}` :
+                `${(size / 1024).toFixed(1)} KiB of ${maxSizeLabel}`}</span>
+          </div>
+        </section>
+        <section className={`panel output ${expanded ? 'full' : ''}`} aria-label="Preview">
+          <div className="panel-head">
+            <h2>Preview</h2>
+            <div className="devices" role="group" aria-label="Preview width">
+              {devices.map(([name, width, Icon]) => <button key={name} title={width ? `${name}, ${width} pixels wide` : 'Fit the panel'}
+                aria-label={width ? name + ' width' : 'Fit the panel'} aria-pressed={device === width} onClick={() => setDevice(width)}><Icon /></button>)}
             </div>
-            <button title={expanded ? 'Exit full screen' : 'Full screen'} aria-label={expanded ? 'Exit full screen' : 'Full screen'}
+            <button className="icon" title={expanded ? 'Exit full screen' : 'Full screen'} aria-label={expanded ? 'Exit full screen' : 'Full screen'}
               onClick={() => setExpanded(!expanded)}>{expanded ? <Minimize2 /> : <Expand />}</button>
           </div>
           {mode === 'interactive' && !oversized && source.trim() && <div className="run-strip">
-            <span>{running ? 'Editing stops this run.' : 'Only run code you trust.'}</span>
+            <span>{running ? 'Editing the code stops this run.' : 'Only run code you trust.'}</span>
             <RunButton preview running={running} toggle={() => setRunning(!running)} />
           </div>}
-          <div className={`canvas ${mobile ? 'phone' : ''}`}>
-            {oversized ? <p>HTML exceeds {maxSizeLabel}</p> : running ? <InteractiveFrame key={templateRun} source={source} preview /> : preview.trim() ? <Frame source={preview} preview /> :
-              <div className="empty-preview">
-                <div className="preview-icon" aria-hidden="true"><CodeXml /></div>
-                <h3>See your page here</h3>
-                <p>Paste code or drop in one HTML file with your CSS and JavaScript inside.</p>
-                <button className="outline" onClick={() => setModal('templates')}><LayoutGrid />Choose a template</button>
-              </div>}
-          </div>
+          {oversized ? <div className="empty-preview"><h3>This page is too big</h3>
+            <p>A page can be up to {maxSizeLabel}. Large embedded pictures are the usual cause. Remove one, then use Add picture, which shrinks it for you.</p></div>
+            : !preview.trim() && !running ? <div className="empty-preview">
+              <h3>Nothing here yet</h3>
+              <p>Paste the HTML that ChatGPT, Claude or your code editor gave you, or start from something finished.</p>
+              <button className="outline" onClick={() => openDialog('templates')}><LayoutGrid />Choose a template</button>
+            </div>
+            : <Device width={device}>
+              {running ? <InteractiveFrame key={runs} source={source} preview /> : <Frame source={preview} preview />}
+            </Device>}
         </section>
-      </div>
-      <footer className="foot"><ShieldCheck />Sandboxed preview <span>·</span> External scripts, API calls and form submissions are blocked.</footer>
+      </div>}
     </main>
-    {modal === 'templates' && <Modal title="Choose a template" close={close}>
-      {source && <p>Selecting a template replaces the current code. You can undo the change in the editor.</p>}
+
+    {dialog === 'templates' && <Modal title="Start from a template" close={close} wide>
+      <p>{untouched ? 'Pick one to open it in the editor.' : 'Your current code is kept, so you can bring it back.'}</p>
+      {earlier.current && <button className="outline" onClick={() => { undo.current(); setDialog(null) }}>
+        <HistoryIcon />Bring back your earlier code from {formatTime(earlier.current.saved / 1000)}</button>}
       <div className="template-picker">
-        {templates.map(template => <button key={template.slug} onClick={() => {
-          replace(template.html, template.slug + '.html', template.interactive ? 'interactive' : 'static')
-          setRunning(!!template.interactive)
-          setTemplateRun(run => run + 1)
-          window.history.replaceState(null, '', '/editor?template=' + template.slug)
-          setShowOutput(true)
-          close()
-        }}>{template.title}{template.interactive && <small><Zap />Interactive</small>}<ArrowUpRight /></button>)}
+        {templates.map(template => <button key={template.slug} onClick={() => void loadTemplate(template)}>
+          <img src={template.thumbnail} alt="" width="800" height="450" loading="lazy" />
+          <strong>{template.title}</strong>
+          <span>{template.mode === 'interactive' ? 'Interactive' : 'Static'}</span>
+        </button>)}
       </div>
     </Modal>}
-    {modal === 'help' && <Modal title="How Tagmoth works" close={close}>
-      <p>Drop in one HTML file, paste your code or choose a template. Use embedded styles and inline images. Static mode disables scripts.</p>
-      <p>Use ordinary links in either mode. Try <code>&lt;a href="mailto:orders@example.com"&gt;Order&lt;/a&gt;</code> or use tel: and full HTTPS addresses. Published links open directly. The editor asks first to protect your draft.</p>
-      <p>Choose Interactive for inline JavaScript and select Run preview. Edits stop the preview. Published scripts start automatically in a sandbox. External scripts, API calls and form submissions are blocked.</p>
-      <p>Downloads contain the original HTML. Opening a downloaded file runs it outside the Tagmoth sandbox.</p>
-      <p>Choose an expiry, then select Publish page to edit the title, web address and sharing description. The address stays fixed and is reserved until 30 days after expiry. Keep your private key for edits and deletion.</p>
-      <p>Save up to five versions at the same link. Restoring an earlier version keeps the original expiry.</p>
+    {dialog === 'publish' && <Modal title={page ? 'Save a new version' : 'Publish your page'} close={close}>
+      <ShareForm source={source} previous={live} url={page?.url} ttl={ttl} setTTL={setTTL} findings={findings}
+        interactive={() => setMode('interactive')} busy={busy} message={message} submit={publish} />
     </Modal>}
-    {modal === 'manage' && <Modal title="Manage a page" close={close}>
-      <form onSubmit={event => {
-        event.preventDefault()
-        run(async () => {
-          const [id, token] = key.trim().split('.')
-          if (!/^[a-f0-9]{32}$/.test(id) || !/^[a-f0-9]{64}$/.test(token)) throw new Error('Enter the private key from publishing.')
-          await load({ id, token, url: '', expires: 0 })
-          setModal('versions')
-        })
-      }}>
-        <label>Private key<input type="password" value={key} onChange={e => setKey(e.target.value)} required /></label>
-        {error}
-        <button className="primary" disabled={busy}>Open page</button>
-      </form>
-      <RecentLinks />
-    </Modal>}
-    {modal === 'publish' && <Modal title={page ? 'Save a new version' : 'Publish your page'} close={close}>
-      <ShareForm source={source} previous={history?.revisions.find(item => item.version === history.active)}
-        url={page?.url} ttl={ttl} busy={busy} message={message} submit={publish} />
-    </Modal>}
-    {modal === 'published' && page && <Modal title={local ? 'Local preview published' : 'Your page is live'} close={close}>
-      <div className="sharing">
-        {!local && <Suspense fallback={null}>
-          <QRCode value={page.url} size={108} marginSize={4} title="Scan to open the public page" />
-        </Suspense>}
-        <p>{local ? 'This link works on this computer while Tagmoth is running.' : 'Scan the QR code or share the link with anyone.'} Expires {formatTime(page.expires)}.</p>
+    {dialog === 'share' && page && <Modal title={keySaved ? 'Link and key' : 'Your page is live'} close={close} wide>
+      {leaving && <div className="notice warn" role="alert">
+        <span>Save the private key first. Without it you cannot change or delete this page.</span>
+        <button className="outline" onClick={close}>Close without saving</button>
+      </div>}
+      <div className="share-columns">
+        <Suspense fallback={<p role="status">Loading sharing options…</p>}><Share page={page} title={title} /></Suspense>
+        <KeyBox page={page} title={title} saved={keySaved} onSaved={saved} />
       </div>
-      <label>{local ? 'Local link' : 'Public link'}<div className="copyrow"><input readOnly value={page.url} onFocus={e => e.target.select()} />
-        <CopyButton label="Copy page link" value={page.url} /></div></label>
-      <RememberLink page={page} />
-      <p>{history?.revisions.find(item => item.version === history.active)?.mode === 'interactive'
-        ? 'JavaScript starts automatically when visitors open this link.' : 'Published in static mode. Scripts stay off.'}</p>
-      <label>Private key<div className="copyrow"><input type="password" readOnly value={page.id + '.' + page.token} />
-        <CopyButton label="Copy private key" value={page.id + '.' + page.token} /></div></label>
-      <p>Save this key privately before leaving. You’ll need it to edit, restore or delete the page.</p>
-      <a className="primary" href={page.url} target="_blank" rel="noreferrer">Open page <ArrowUpRight /></a>
     </Modal>}
-    {modal === 'versions' && page && history && <Modal title="Page history" close={close}>
-      <p>{history.revisions.length} of 5 versions saved. Expires {formatTime(page.expires)}.</p>
-      {history.revisions.map(item => <div className="version" key={item.version}>
-        <strong>v{item.version}</strong> <span>{formatTime(item.created)}<br />{item.mode === 'interactive' ? 'Interactive' : 'Static'}</span>
-        {item.version === history.active ? <b>Live</b> :
-          <button className="outline" disabled={busy} onClick={() => run(async () => {
-            await api('/' + page.id + '?version=' + item.version, 'PATCH', page, undefined, history.generation)
-            await load(page)
-          })}>Restore</button>}
-      </div>)}
-      {error}
-      <button className="primary" onClick={close}>Return to editor</button>
+    {dialog === 'loose' && loose.length > 0 && <Modal title="Save this key" close={close}>
+      <p>It belongs to <a href={loose[0].url} target="_blank" rel="noreferrer">{pageName(loose[0].url)}</a>.</p>
+      <KeyBox page={loose[0]} title="" saved={false} onSaved={() => { setLoose(dropLoose(loose[0])); setDialog(null)
+        setNotice({ text: 'Private key saved.' }) }} />
     </Modal>}
-    {modal === 'delete' && page && <Modal title="Delete this page?" close={close}>
-      <p>This removes the link and every saved version. This action is permanent.</p>
+    {dialog === 'new' && page && <Modal title="Start a new page?" close={close}>
+      <p>{title || pageName(page.url)} stays online. Open it again with its private key.
+        {changed && ' Your unpublished changes are kept in this browser, and you can bring them back.'}</p>
+      {!keySaved && <KeyBox page={page} title={title} saved={false} onSaved={saved} />}
+      <div className="dialog-actions">
+        <button className="outline" onClick={close}>Keep editing</button>
+        <button className={keySaved ? 'primary' : 'outline'} onClick={() => startNew()}>{keySaved ? 'Start a new page' : 'Start without saving the key'}</button>
+      </div>
+    </Modal>}
+    {dialog === 'versions' && page && revisions && <Modal title="Versions" close={close}>
+      <p>{revisions.revisions.length} of {versionLimit} saved. The link and the end date, {formatTime(page.expires)}, stay the same whichever is live.</p>
+      <ol className="versions">{revisions.revisions.map(item => <li key={item.version}>
+        <div><strong>Version {item.version}</strong>
+          <span>{formatTime(item.created)}, {item.mode === 'interactive' ? 'interactive' : 'static'}</span></div>
+        {item.version === revisions.active ? <b>Live now</b> :
+          <button className="outline" disabled={busy} aria-label={'Make version ' + item.version + ' live'} onClick={() => run(async () => {
+            try {
+              await api('/' + page.id + '?version=' + item.version, 'PATCH', page, undefined, revisions.generation)
+            } catch (error) {
+              if (error instanceof ApiError && error.status === 404) return ended()
+              if (error instanceof ApiError && error.status === 409) {
+                await refresh(page)
+                throw new Error('The page was changed somewhere else. The list is up to date now, so choose again.')
+              }
+              throw error
+            }
+            const { active } = await refresh(page)
+            const lost = changed && active.html !== source
+            replace(active.html, 'index.html', active.mode ?? 'static')
+            if (!lost) setNotice({ text: 'Version ' + item.version + ' is live again.', link: page.url })
+            setDialog(null)
+          })}>Make live</button>}
+      </li>)}</ol>
       {error}
-      <button className="primary remove" disabled={busy} onClick={() => run(async () => {
-        await api('/' + page.id, 'DELETE', page)
-        forgetLink(page.url)
-        reset()
-      })}>Delete page</button>
+      <button className="outline" onClick={() => startNew(true)} disabled={busy}><CopyIcon />Copy this code to a new page</button>
+    </Modal>}
+    {dialog === 'delete' && page && <Modal title="Delete this page?" close={close}>
+      <p>The link stops working straight away and every version is erased from Tagmoth. This cannot be undone.</p>
+      <p>The code stays in this editor. Nobody else can take the address until 30 days after the page would have ended.</p>
+      {error}
+      <div className="dialog-actions">
+        <button className="outline" disabled={busy} onClick={close}>Keep page</button>
+        <button className="primary remove" disabled={busy} onClick={() => run(async () => {
+          try {
+            await api('/' + page.id, 'DELETE', page)
+          } catch (error) {
+            if (!(error instanceof ApiError && error.status === 404)) throw error
+          }
+          forgetPage(page.url)
+          ended()
+          setNotice({ text: 'The page is deleted. Its code is still here as a draft.', action: { label: 'Clear the code', run: clear } })
+        })}>{busy ? 'Deleting…' : 'Delete page'}</button>
+      </div>
     </Modal>}
   </div>
 }

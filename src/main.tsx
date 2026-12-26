@@ -1,51 +1,70 @@
 import { createRoot } from 'react-dom/client'
-import { useRef, useState } from 'react'
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Ellipsis, Flag, Info, Plus, Square, X } from 'lucide-react'
 import Frame from './Frame'
+import Missing, { type Problem } from './Missing'
 import { InteractivePage } from './Interactive'
 import type { PageMode } from './limits'
 import './styles.css'
 
+type Report = 'idle' | 'confirm' | 'sending' | 'sent' | 'failed'
+
 function PageOptions({ stop }: { stop?: () => void }) {
   const [expanded, setExpanded] = useState(false)
+  const [report, setReport] = useState<Report>('idle')
   const toggle = useRef<HTMLButtonElement>(null)
-  const [report, setReport] = useState('Report page')
-  const reportLocked = report === 'Report received' || report === 'Sending…'
-  async function reportPage() {
-    if (reportLocked) return
-    setReport('Sending…')
+  const status = useRef<HTMLDivElement>(null)
+  // The pressed button is replaced at each step. Keep focus in the menu so
+  // it stays open and screen readers announce the next step.
+  useEffect(() => { if (report !== 'idle') status.current?.focus() }, [report])
+
+  function close() {
+    setExpanded(false)
+    setReport(current => current === 'sent' ? current : 'idle')
+  }
+  async function send() {
+    setReport('sending')
     try {
       const response = await fetch(location.pathname, { method: 'POST', headers: { 'X-Report': '1' } })
       if (!response.ok) throw new Error()
-      setReport('Report received')
+      setReport('sent')
     } catch {
-      setReport('Retry report')
+      setReport('failed')
     }
   }
   return <div className="page-options" data-expanded={expanded} onBlur={event => {
-    if (!event.currentTarget.contains(event.relatedTarget)) setExpanded(false)
+    if (!event.currentTarget.contains(event.relatedTarget) && document.activeElement !== status.current) close()
   }} onKeyDown={event => {
     if (event.key === 'Escape') {
-      setExpanded(false)
+      close()
       toggle.current?.focus()
     }
   }}>
-    <button type="button" aria-label="Page options" aria-expanded={expanded} ref={toggle}
+    <button type="button" className="toggle" aria-label="Page options" aria-expanded={expanded} ref={toggle}
       onClick={() => {
         toggle.current?.focus({ preventScroll: true })
-        setExpanded(!expanded)
+        if (expanded) close()
+        else setExpanded(true)
       }}>{expanded ? <X /> : <Ellipsis />}</button>
-    {expanded && <>
-      {stop && <button className="stop-run" onClick={() => {
-        setExpanded(false)
-        stop()
-      }}><Square />Stop</button>}
-      <a href="/editor" aria-label="Create your own page"><Plus /></a>
-      <a href="/docs" aria-label="About Tagmoth"><Info /></a>
-      {/* Keep focus while reporting so blur does not dismiss the result. */}
-      <button className="report-page" onClick={reportPage} aria-live="polite"
-        aria-disabled={reportLocked}><Flag />{report}</button>
-    </>}
+    {expanded && <div className="options-panel">
+      {report === 'idle' ? <>
+        {stop && <button className="stop-run" onClick={() => { close(); stop() }}><Square />Stop</button>}
+        <button onClick={() => setReport('confirm')}><Flag />Report page</button>
+        <a href="/editor"><Plus />Make your own page</a>
+        <a href="/docs"><Info />About Tagmoth</a>
+      </> : <div className="report" ref={status} tabIndex={-1} role="group" aria-labelledby="report-status">
+        <p id="report-status" role="status">{{
+          confirm: 'Report this page if it is harmful, misleading or shares private details. The person who made it is not told who reported it.',
+          sending: 'Sending report…',
+          sent: 'Report received. Someone will review this page.',
+          failed: 'The report did not go through. Check your connection and try again.',
+        }[report]}</p>
+        {(report === 'confirm' || report === 'failed') && <div>
+          <button className="primary" onClick={send}>{report === 'failed' ? 'Try again' : 'Send report'}</button>
+          <button className="outline" onClick={() => { toggle.current?.focus(); setReport('idle') }}>Cancel</button>
+        </div>}
+      </div>}
+    </div>}
   </div>
 }
 
@@ -58,13 +77,25 @@ function Viewer({ html, mode }: { html: string; mode?: PageMode }) {
   </main>
 }
 
+class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() { return this.state.failed ? <Missing kind="trouble" /> : this.props.children }
+}
+
 const root = createRoot(document.getElementById('root')!)
+const show = (content: ReactNode) => root.render(<Boundary>{content}</Boundary>)
+const trouble = () => show(<Missing kind="trouble" />)
 const shared = document.getElementById('shared-page')
+const problem = document.body.dataset.problem as Problem | undefined
 if (shared) {
-  root.render(<Viewer {...JSON.parse(shared.textContent!)} />)
-} else if (location.pathname === '/editor' || location.pathname === '/manage') {
-  document.title = 'Code editor · Tagmoth'
-  import('./App').then(({ default: App }) => root.render(<App />))
+  show(<Viewer {...JSON.parse(shared.textContent!)} />)
+} else if (problem) {
+  show(<Missing kind={problem} />)
+} else if (location.pathname === '/manage') {
+  import('./Manage').then(({ default: Manage }) => show(<Manage />)).catch(trouble)
+} else if (location.pathname === '/editor') {
+  import('./App').then(({ default: App }) => show(<App />)).catch(trouble)
 } else {
-  import('./Landing').then(({ default: Landing }) => root.render(<Landing />))
+  import('./Landing').then(({ default: Landing }) => show(<Landing />)).catch(trouble)
 }

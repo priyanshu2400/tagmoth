@@ -1,130 +1,136 @@
-import { useEffect, useState } from 'react'
-import {
-  ArrowRight, ArrowLeft, ArrowUpRight, Check, Clipboard, CodeXml, Eye, FileUp,
-  KeyRound, LayoutGrid, Link2, Maximize2, Menu, Sparkles, X, Zap,
-} from 'lucide-react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { ArrowLeft, Play } from 'lucide-react'
 import Frame from './Frame'
 import { InteractiveFrame, InteractivePage } from './Interactive'
 import { maxSizeLabel } from './limits'
-import { findTemplate, promptFor, templates } from './templates'
+import { Footer, Header } from './Site'
+import { sendToEditor } from './storage'
+import { findTemplate, promptFor, templates, type Template } from './templates'
+import { CopyButton } from './ui'
 import './landing.css'
 
-const github = 'https://github.com/priyanshu2400/tagmoth'
+const Guide = lazy(() => import('./Guide'))
 
-function Header() {
-  const [open, setOpen] = useState(false)
-  return <header className="site-nav wrap" onKeyDown={e => { if (e.key === 'Escape') setOpen(false) }}>
-    <a className="brand" href="/"><img src="/mark.svg" alt="" />Tagmoth</a>
-    <nav className={open ? 'open' : ''} onClick={() => setOpen(false)} aria-label="Main">
-      <a href="/examples">Templates</a>
-      <a href="/#how">How it works</a>
-      <a href="/#prompts"><Sparkles />AI prompts</a>
-      <a href="/#guide">FAQ</a>
-      <a className="mobile-manage" href="/manage">Manage page</a>
-    </nav>
-    <a className="manage-link" href="/manage"><KeyRound />Manage page</a>
-    <a className="cta dark" href="/editor">Open editor <ArrowUpRight /></a>
-    <button className="mobile-menu" aria-label="Toggle menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-      {open ? <X /> : <Menu />}
-    </button>
-  </header>
-}
+const starter = `<style>
+  body { background: #ffd23f; color: #1d3557;
+    font: 700 20px/1.5 system-ui; padding: 8% }
+  h1 { font-size: 13vmin; line-height: 1; margin: 0 }
+</style>
+<h1>Dinner on the roof</h1>
+<p>Friday at 8. Bring a chair.</p>`
 
-function Copy({ text, label, className }: { text: string; label: string; className: string }) {
-  const [copied, setCopied] = useState(false)
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      window.prompt('Copy this text', text)
-    }
-  }
-  return <button onClick={copy} className={className} aria-live="polite">
-    {copied ? <Check /> : label === 'Copy prompt' ? <Clipboard /> : <Link2 />}
-    {copied ? 'Copied!' : label}
-  </button>
-}
-
-function Showcase() {
-  const game = findTemplate('cloud-hop')!
-  return <div className="showcase">
-    <i className="pixel" aria-hidden="true" /><i className="pixel" aria-hidden="true" />
-    <div className="demo-window">
-      <div className="browser-bar">
-        <div aria-hidden="true"><i /><i /><i /></div>
-        <span><CodeXml />cloud-hop.html</span>
-        <a href="/examples/cloud-hop" aria-label="Expand Cloud Hop"><Maximize2 /></a>
-      </div>
-      <div className="demo-screen"><InteractiveFrame source={game.html} autoFocus={false} /></div>
-      <div className="demo-controls">
-        <strong>Live demo</strong><span>Tap or press <kbd>Space</kbd> to jump</span>
-        <a href="/editor?template=cloud-hop">Edit code <ArrowUpRight /></a>
-      </div>
+// The real thing, small: the same sanitised frame that published pages use.
+function TryIt() {
+  const [source, setSource] = useState(starter)
+  const [blocked, setBlocked] = useState(false)
+  return <form className="try" onSubmit={event => {
+    event.preventDefault()
+    if (sendToEditor(source)) location.assign('/editor')
+    else setBlocked(true)
+  }}>
+    <div className="try-code">
+      <label htmlFor="try-source">Your HTML</label>
+      <textarea id="try-source" value={source} spellCheck={false} autoCapitalize="none" autoComplete="off"
+        placeholder="Paste a page here" onFocus={event => { if (source === starter) event.target.select() }}
+        onChange={event => setSource(event.target.value)} />
     </div>
-  </div>
+    <div className="try-page">
+      <span>Your page</span>
+      <div inert>{source.trim() ? <Frame source={source.slice(0, 200000)} /> : <p>It appears here as you type.</p>}</div>
+    </div>
+    <button className="primary" disabled={!source.trim()}>Continue in the editor</button>
+    {blocked && <p role="alert" className="error">This browser could not pass the code along. Copy it, then paste it in <a href="/editor">the editor</a>.</p>}
+  </form>
 }
 
 function Hero() {
-  return <section className="hero">
-    <div className="wrap">
-      <div className="intro">
-        <a className="announcement" href="/examples?type=interactive"><Zap />Now with JavaScript <ArrowRight /></a>
-        <h1>One file.<br /><em>One live link.<svg viewBox="0 0 260 18" aria-hidden="true">
-          <path d="M4 15Q110 -4 255 10" />
-        </svg></em></h1>
-        <p>Turn HTML, CSS, and JavaScript into a shareable website, game, or demo. Paste your code or upload a single HTML file.</p>
-        <div className="actions">
-          <a href="/editor" className="cta purple">Start creating <ArrowRight /></a>
-          <a href="#gallery" className="cta secondary"><LayoutGrid />Browse templates</a>
-        </div>
-        <div className="benefits"><Check />Free to use <Check />No sign-up required</div>
-      </div>
-      <Showcase />
+  return <section className="hero wrap">
+    <div className="intro">
+      <h1>Paste HTML. Send a link.</h1>
+      <p className="lead">Tagmoth puts one file on the web for an hour, a day or a week, then it’s gone. No account needed.</p>
     </div>
+    <TryIt />
   </section>
 }
 
-function Gallery({ all }: { all: boolean }) {
-  const [filter, setFilter] = useState(new URLSearchParams(location.search).get('type') === 'interactive' ? 'Interactive' : 'All')
-  const shown = all ? templates.filter(t => filter === 'All' || (filter === 'Interactive') === !!t.interactive) : templates.slice(0, 3)
-  return <section id="gallery" className="gallery wrap">
+function Card({ template }: { template: Template }) {
+  return <article>
+    <a className="thumbnail" href={'/examples/' + template.slug} tabIndex={-1} aria-hidden="true">
+      <img src={template.thumbnail} alt="" width="800" height="450" loading="lazy" decoding="async" />
+    </a>
+    <h3><a href={'/examples/' + template.slug}>{template.title}</a></h3>
+    <p>{template.summary}</p>
+    <a className="use" href={'/editor?template=' + template.slug} aria-label={'Use template ' + template.title}>Use template</a>
+  </article>
+}
+
+function Featured() {
+  const chosen = ['portfolio', 'invitation', 'menu'].map(slug => findTemplate(slug)!)
+  return <section className="gallery wrap" id="gallery">
     <div className="section-title">
-      {all ? <h1>Templates</h1> : <h2>Start with a template</h2>}
-      {all ? <div className="filters" role="group" aria-label="Template type">
-        {['All', 'Interactive', 'Static'].map(type =>
-          <button key={type} aria-pressed={filter === type} onClick={() => setFilter(type)}>{type}</button>)}
-      </div> : <a href="/examples">View all templates <ArrowRight /></a>}
+      <h2>Start from something finished</h2>
+      <a href="/examples">See all {templates.length} templates</a>
     </div>
-    <div className="cards">
-      {shown.map(template =>
-        <article key={template.slug}>
-          <a className="thumbnail" href={'/examples/' + template.slug} aria-label={'Preview ' + template.title}>
-            <div inert className="miniature">
-              {template.interactive ? <InteractiveFrame source={template.html} autoFocus={false} /> : <Frame source={template.html} />}
-            </div>
-            <span><Eye /> Preview</span>
-          </a>
-          <div className="caption">
-            <h3><a href={'/examples/' + template.slug}>{template.title}</a></h3>
-            {template.interactive && <small><Zap />Interactive</small>}
-            <a href={'/editor?template=' + template.slug} aria-label={'Use template ' + template.title}><span>Use template</span><ArrowUpRight /></a>
-          </div>
-        </article>
-      )}
+    <div className="cards">{chosen.map(template => <Card key={template.slug} template={template} />)}</div>
+  </section>
+}
+
+function Gallery() {
+  const [filter, setFilter] = useState(() => {
+    const type = new URLSearchParams(location.search).get('type')
+    return type === 'interactive' || type === 'static' ? type : 'all'
+  })
+  const shown = templates.filter(template => filter === 'all' || template.mode === filter)
+  return <section className="gallery wrap">
+    <div className="section-title">
+      <div>
+        <h1>Templates</h1>
+        <p className="lead">Each one is a single HTML file. Open it, change the words, publish.</p>
+      </div>
+      <div className="mode-picker" role="group" aria-label="Template type">
+        {[['all', 'All'], ['static', 'Static'], ['interactive', 'Interactive']].map(([type, label]) =>
+          <button key={type} aria-pressed={filter === type} onClick={() => {
+            setFilter(type)
+            history.replaceState(null, '', '/examples' + (type === 'all' ? '' : '?type=' + type))
+          }}>{label}</button>)}
+      </div>
+    </div>
+    <div className="cards">{shown.map(template => <Card key={template.slug} template={template} />)}</div>
+  </section>
+}
+
+function Playable() {
+  const game = findTemplate('cloud-hop')!
+  const [source, setSource] = useState<string>()
+  const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle')
+  return <section className="playable">
+    <div className="wrap">
+      <div>
+        <h2>Games and tools work too</h2>
+        <p>Cloud Hop is one HTML file. Choose Interactive when you publish and your JavaScript runs in a sealed frame, with no way to reach the web or the visitor’s data.</p>
+        <a className="outline" href="/editor?template=cloud-hop">See the code</a>
+      </div>
+      <div className="demo-screen">
+        {source ? <InteractiveFrame source={source} autoFocus={false} /> : <>
+          <img src={game.thumbnail} alt="" width="800" height="450" loading="lazy" />
+          <button className="primary" disabled={state === 'loading'} onClick={() => {
+            setState('loading')
+            game.load().then(setSource, () => setState('failed'))
+          }}><Play />{state === 'loading' ? 'Loading…' : state === 'failed' ? 'Try again' : 'Play Cloud Hop'}</button>
+        </>}
+      </div>
     </div>
   </section>
 }
 
 function How() {
   return <section className="how wrap" id="how">
-    <h2>How it works</h2>
-    <div className="steps">
-      <div><FileUp /><h3>Bring your code</h3><p>Paste code, drop in one HTML file up to {maxSizeLabel}, or start with a template.</p></div>
-      <div><CodeXml /><h3>Try it out</h3><p>Preview on desktop or mobile. For inline JavaScript, choose Interactive and select Run preview.</p></div>
-      <div><Link2 /><h3>Share your link</h3><p>Pick a custom address and publish for an hour, a day, or a week. Save your private key to make changes later.</p></div>
-    </div>
+    <h2>What happens to your page</h2>
+    <ol>
+      <li><h3>You publish it</h3><p>Pick an address and how long it stays up. You can’t change either one later.</p></li>
+      <li><h3>You get two things</h3><p>A link to share, and a private key to keep. The key is how you edit the page or take it down.</p></li>
+      <li><h3>It ends</h3><p>After an hour, a day or a week the link stops working and the page is erased.</p></li>
+    </ol>
   </section>
 }
 
@@ -133,85 +139,61 @@ function Prompts() {
   const text = promptFor(choice)
   return <section className="prompts wrap" id="prompts">
     <div>
-      <Sparkles />
-      <h2>Starting with AI?</h2>
-      <p>Choose a prompt, fill in the brackets in your AI chat, then paste the generated HTML into Tagmoth.</p>
-      <a className="explore" href="/editor">Open editor <ArrowRight /></a>
+      <h2>No HTML yet? Ask a chatbot for it</h2>
+      <p>These prompts ask for a page that works here: one file, nothing loaded from elsewhere. Fill in the brackets, send it to ChatGPT, Claude or Gemini, and paste back what you get.</p>
     </div>
     <div className="prompt-box">
-      <select value={choice.slug} aria-label="Prompt type" onChange={e => setChoice(findTemplate(e.target.value)!)}>
+      <label htmlFor="prompt">Prompt for</label>
+      <select id="prompt" value={choice.slug} onChange={event => setChoice(findTemplate(event.target.value)!)}>
         {templates.map(template => <option key={template.slug} value={template.slug}>{template.title}</option>)}
       </select>
       <p>{text}</p>
-      <Copy key={choice.slug} className="cta dark" label="Copy prompt" text={text} />
+      <CopyButton key={choice.slug} className="primary" label="Copy prompt" value={text} />
     </div>
   </section>
 }
 
-function Guide() {
-  return <section className="guide wrap" id="guide">
-    <h2>Quick answers</h2>
-    <details><summary>What can I publish?</summary>
-      <p>One UTF-8 HTML file up to {maxSizeLabel}, with inline CSS, system fonts and embedded images. Scripts are off by default. Choose Interactive to run inline JavaScript automatically when the page opens.</p>
-    </details>
-    <details><summary>Can visitors contact me or open my social profiles?</summary>
-      <p>Yes. Both modes support HTTPS links for Instagram, WhatsApp, Google Maps and other websites. Published links open in the same tab. Use mailto: for email or tel: for phone numbers.</p>
-      <p>Try the <a href="/examples/menu">bakery menu</a>. Replace the sample email and map link with your own before sharing.</p>
-    </details>
-    <details><summary>What can interactive pages do?</summary>
-      <p>Use buttons, sliders, calculators and canvas graphics. The sandbox blocks external scripts, API calls, form submissions and pop-ups. Only run code you trust. Never enter sensitive details. On a shared page, select the three dots in the corner, then Stop. If a script freezes the tab, close it.</p>
-    </details>
-    <details><summary>Who can see my page?</summary>
-      <p>Anyone with the link can view the page and its HTML, including comments. Keep personal information and secrets out of uploads. The link expires after the period you choose.</p>
-    </details>
-    <details><summary>Can I choose the link and sharing preview?</summary>
-      <p>Yes. Select Publish page to edit the title, address and description. For example, your address could be tagmoth.pages.dev/our-wedding. Social apps decide how to display and cache previews.</p>
-      <p>The address stays with the page. Names stay reserved for 30 days after the original expiry, even if you delete early. Older links keep working until they expire.</p>
-    </details>
-    <details><summary>Can I change a page after publishing?</summary>
-      <p>Open <a href="/manage">Manage page</a> and paste your private key. You can save up to five versions, restore a previous version or delete your page. Edits keep the original link and expiry.</p>
-    </details>
-  </section>
-}
-
-function Footer() {
-  return <footer className="bottom wrap">
-    <a className="brand" href="/"><img src="/mark.svg" alt="" />Tagmoth</a>
-    <a href="/manage"><KeyRound />Manage page</a>
-    <a href="/docs">Help</a>
-    <a href={github}>GitHub <ArrowUpRight /></a>
-  </footer>
+function Example({ template }: { template: Template }) {
+  const [source, setSource] = useState<string>()
+  const [failed, setFailed] = useState(false)
+  const load = () => {
+    setFailed(false)
+    template.load().then(setSource, () => setFailed(true))
+  }
+  useEffect(load, [template])
+  return <main className="expanded-example">
+    <div className="example-tools">
+      <a href="/examples" aria-label="All templates"><ArrowLeft /><span>Templates</span></a>
+      <h1>{template.title}</h1>
+      <a className="primary" href={'/editor?template=' + template.slug}>Use template</a>
+    </div>
+    {source ? template.mode === 'interactive' ? <InteractivePage source={source} /> : <Frame source={source} />
+      : <div className="waiting" role="status"><img src="/mark.svg" alt="" />
+        {failed ? <><p>The template could not load.</p><button className="outline" onClick={load}>Try again</button></> : 'Loading the template…'}</div>}
+  </main>
 }
 
 export default function Landing() {
   const path = location.pathname
+  const home = path === '/'
   const gallery = path === '/examples'
-  const docs = path === '/docs'
   const example = findTemplate(path.split('/')[2])
+  const page = example?.title ?? (gallery ? 'Templates' : home ? '' : 'Guide')
 
   useEffect(() => {
-    const section = document.getElementById(location.hash.slice(1))
-    section?.scrollIntoView()
-    if (example || gallery || docs) {
-      document.title = (example?.title ?? (gallery ? 'Templates' : 'Help')) + ' · Tagmoth'
-    }
-  }, [docs, example, gallery])
+    if (page) document.title = page + ' | Tagmoth'
+    // Questions lived on the homepage before they had their own page.
+    if (home && location.hash === '#guide') location.replace('/docs')
+    else if (home && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView()
+  }, [home, page])
 
-  if (example) return <main className="landing expanded-example">
-    <div className="example-tools">
-      <a href="/examples"><ArrowLeft /> Templates</a>
-      <strong>{example.title}</strong>
-      <a className="cta purple" href={'/editor?template=' + example.slug}>Use template <ArrowUpRight /></a>
-    </div>
-    {example.interactive ? <InteractivePage source={example.html} /> : <Frame source={example.html} />}
-  </main>
-
-  return <div className={'landing' + (path === '/' ? ' home' : ' inner')}>
+  if (example) return <Example template={example} />
+  return <div className="landing">
     <Header />
     <main>
-      {path === '/' && <Hero />}
-      {!docs && <Gallery all={gallery} />}
-      {!gallery && <><How /><Prompts /><Guide /></>}
+      {home ? <><Hero /><Featured /><Playable /><How /><Prompts /></>
+        : gallery ? <Gallery />
+        : <Suspense fallback={<div className="waiting" role="status">Loading the guide…</div>}><Guide /></Suspense>}
     </main>
     <Footer />
   </div>
