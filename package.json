@@ -14,7 +14,7 @@
     "serve": "concurrently -k --restart-tries 2 --restart-after 2500 -n app,viewer \"wrangler dev --port 8787 --inspector-port 9229 --test-scheduled\" \"wrangler dev -c viewer.jsonc --port 8788 --inspector-port 9230\"",
     "test": "node --experimental-sqlite scripts/migration.mjs && npm run smoke && node scripts/addresses.mjs && npm run test:size && node scripts/expiry.mjs",
     "test:size": "node scripts/size.mjs",
-    "test:browser": "node scripts/browser.mjs",
+    "test:browser": "node scripts/browser.mjs && node scripts/editing.mjs",
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {

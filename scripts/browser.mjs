@@ -40,10 +40,10 @@ async function checkSandbox() {
     <script src="/test-resource/script"></script>
     <form action="/test-resource/form"><button>Submit</button></form>`
   await page.goto(app + '/editor')
-  await page.locator('input[type=file]').setInputFiles({
+  await page.locator('input[accept*=html]').setInputFiles({
     name: 'demo.html', mimeType: 'text/html', buffer: Buffer.from(html),
   })
-  await page.getByText(/JavaScript detected/).waitFor()
+  await page.locator('.checks').getByText(/JavaScript is turned off|things will not work/).first().waitFor()
   assert.equal(await button('Static').getAttribute('aria-pressed'), 'true')
   await frame.getByText('Off').waitFor()
   assert.equal(await frame.locator('script').count(), 0)
@@ -82,10 +82,10 @@ async function checkLinks() {
     return route.fulfill({ contentType: 'text/html', body: '<h1>Bakery</h1>' })
   })
   await page.goto(app + '/editor')
-  await page.locator('input[type=file]').setInputFiles({
+  await page.locator('input[accept*=html]').setInputFiles({
     name: 'cake.html', mimeType: 'text/html', buffer: Buffer.from(html),
   })
-  await page.getByText(/JavaScript detected/).waitFor()
+  await page.locator('.checks').getByText(/JavaScript is turned off|things will not work/).first().waitFor()
   for (const mode of ['static', 'interactive']) {
     if (mode === 'interactive') {
       await button('Interactive').click()
@@ -130,6 +130,8 @@ async function checkLinks() {
 async function checkHome() {
   await page.goto(app + '/')
   const game = page.locator('.demo-screen').frameLocator('iframe')
+  assert.equal(await page.locator('.demo-screen iframe').count(), 0)
+  await button('Play Cloud Hop').click()
   await game.getByRole('button', { name: /PLAY/ }).waitFor()
   for (const width of [1280, 820, 375, 320]) {
     await page.setViewportSize({ width, height: 800 })
@@ -139,7 +141,7 @@ async function checkHome() {
   await game.getByRole('button', { name: /PLAY/ }).click()
   await page.keyboard.press('Space')
   await game.getByRole('button', { name: /PLAY AGAIN/ }).waitFor()
-  await page.getByRole('link', { name: 'Edit code' }).click()
+  await page.getByRole('link', { name: 'See the code' }).click()
   await frame.getByRole('button', { name: /PLAY/ }).waitFor()
   assert.equal(await button('Interactive').getAttribute('aria-pressed'), 'true')
   await button('Templates').click()
@@ -207,9 +209,10 @@ async function checkSharedLinks() {
     await page.route(published.url, route => route.fulfill({ status: 204 }), { times: 1 })
     await button('Page options').click()
     await button('Report page').click()
-    await button('Report received').waitFor()
-    assert(await button('Report received').isDisabled())
-    assert(await button('Report received').evaluate(element => element === document.activeElement))
+    await button('Send report').click()
+    await page.getByText('Report received').waitFor()
+    assert.equal(await button('Send report').count(), 0)
+    assert(await page.locator('.report').evaluate(element => element === document.activeElement))
     await button('Page options').click()
     const link = frame.getByRole('link', { name: 'Contact bakery' })
     if (mode === 'interactive') await link.press('Enter')
@@ -243,8 +246,8 @@ try {
   await page.getByRole('link', { name: /Use template/ }).click()
   await button('Stop').waitFor()
   await usePalette()
-  await page.getByLabel('Expires in').selectOption('1h')
   await button('Publish page').click()
+  await page.getByRole('radio', { name: '1 hour' }).check()
   await page.setViewportSize({ width: 375, height: 780 })
   const slug = 'palette-' + crypto.randomUUID().slice(0, 8)
   const address = page.getByLabel('Page address')
@@ -261,8 +264,12 @@ try {
   published = await result.json()
   assert.equal(new URL(published.url).pathname, '/' + slug)
   if (app === 'https://tagmoth-app.pages.dev') assert.equal(new URL(published.url).origin, 'https://tagmoth.pages.dev')
-  await page.getByText(/JavaScript starts automatically/).waitFor()
-  await page.setViewportSize({ width: 375, height: 780 })
+  // An unsaved key would hold the tab open, so save it before moving on.
+  await page.getByRole('dialog', { name: 'Your page is live' }).waitFor()
+  const saved = page.waitForEvent('download')
+  await button('Download key').click()
+  assert.equal((await saved).suggestedFilename(), 'tagmoth-key-' + slug + '.txt')
+  await page.getByText('Private key saved').waitFor()
   await page.goto(published.url)
   assert.equal(await page.title(), 'Colors & shades')
   assert.equal(await page.locator('meta[property="og:description"]').getAttribute('content'), 'Pick your palette.')
