@@ -8,9 +8,21 @@ Play [Cloud Hop](https://tagmoth-app.pages.dev/examples/cloud-hop), try the [foc
 
 ## Customize your link
 
-Choose **Publish page** to review your title, web address and optional description. The editor suggests a name from your HTML and checks availability. Use 3–48 lowercase letters or numbers with optional single hyphens, such as `tagmoth.pages.dev/our-wedding`. The shuffle button proposes a random name. Addresses are fixed once published. They stay reserved until 30 days after the original expiry, even after early deletion. After that, another creator can claim the name.
+Choose **Publish page** to review your title, web address, optional description and how long the page stays online. The editor suggests a free name based on your HTML and checks availability as you type. Use 3–48 lowercase letters or numbers with optional single hyphens, such as `tagmoth.pages.dev/our-wedding`. The shuffle button proposes a random name. Addresses are fixed once published. They stay reserved until 30 days after the original expiry, even after early deletion. After that, another creator can claim the name.
 
 Published pages open full screen. Select the three dots in the bottom-right corner to report a page, get help or create a page. On interactive pages, the same control reveals **Stop**. Select **Restart** on the stopped page to start over. The title, sharing description and mode are saved with each revision. The viewer emits escaped Open Graph and Twitter metadata in the initial HTML. Social apps can cache previews. Custom cover images are outside this release.
+
+## Edit without losing work
+
+The editor saves your draft in the browser as you type and restores it after a refresh or restart. Opening a template or a file over existing code keeps the earlier code one click away. Each tab keeps its own draft.
+
+The editor lists anything in your HTML that will not work once published, such as linked images, stylesheets and scripts, and explains how to fix it. **Add picture** resizes a photo and embeds it in the page. You can also drop or paste a picture. Preview the page at phone, tablet or desktop width. Search with Ctrl+F or ⌘F and run an interactive preview with Ctrl+Enter or ⌘Enter.
+
+## Keep your private key
+
+Publishing gives you a link to share and a private key to keep. The key is the only way to edit, restore or delete the page, and Tagmoth stores only its hash. Download it as a file, copy it, or tick **Keep the key in this browser**. The editor warns you before you leave with an unsaved key.
+
+To change a page later, open [Manage a page](https://tagmoth-app.pages.dev/manage) and paste the key or choose the key file. An open page and its key stay in that tab's session storage until the tab closes. Keys go into local storage only when you tick the box, so leave it off on a shared computer. Published pages cannot read either store.
 
 ## Choose how the page runs
 
@@ -42,23 +54,25 @@ npm ci
 npm start
 ```
 
-Open [the homepage](http://127.0.0.1:8787), select **Use template** on an example, then select **Publish page**. To start with your own HTML, open [the editor](http://127.0.0.1:8787/editor). The second Worker serves local links on port 8788. Both Workers use a local D1 database in `.wrangler/state`. Keep both ports available. Restart `npm start` after editing the frontend to rebuild its assets.
+Open [the homepage](http://127.0.0.1:8787), select **Use template** on an example, then select **Publish page**. To start with your own HTML, open [the editor](http://127.0.0.1:8787/editor). The second Worker serves local links on port 8788. Both Workers use a local D1 database in `.wrangler/state`. Keep both ports available. Restart `npm start` after editing the frontend to rebuild its assets. After changing a template, run `node scripts/thumbnails.mjs` to refresh its gallery image.
 
-Copy the link and private key separately. The link opens the page. The key grants edit, restore and delete access through **Manage page**. Keep the key somewhere private before closing the editor. Tagmoth stores only its hash. If you select **Remember this link on this device**, the browser saves up to eight public URLs and expiry times. You can forget them in **Manage page**.
+Drafts, keys and kept pages belong to the browser origin where you saved them, so local ones do not appear on the live site.
 
 Run `npm test` from a second terminal with both Workers running. The tests exercise upload limits, private access, concurrent edits, page restoration, deletion, expiry and scheduled cleanup against local D1. The expiry test invokes the regular cleanup handler, which removes expired local records. For public deployments `npm run smoke` uses `APP_ORIGIN` and creates and deletes its own test page.
 
-For browser tests, run `npx playwright install chromium --only-shell` once, then `npm run test:browser` with both Workers running. Set `CHROMIUM_PATH` to use an existing Chromium executable. Local tests also check blocked links and sandbox restrictions with controlled fixtures. With `APP_ORIGIN` set, the browser test checks the bakery and palette examples, publishes its own temporary page, verifies both modes and deletes it.
+For browser tests, run `npx playwright install chromium --only-shell` once, then `npm run test:browser` with both Workers running. Set `CHROMIUM_PATH` to use an existing Chromium executable. Local tests also check blocked links and sandbox restrictions with controlled fixtures. The second script, `scripts/editing.mjs`, covers drafts, private keys, page management and the ended page, and always runs against the local Workers. The Workers accept 20 uploads per ten minutes from one address, and `npm test` with `npm run test:browser` uses about 17, so wait before repeating both. With `APP_ORIGIN` set, `node scripts/browser.mjs` checks the bakery and palette examples, publishes its own temporary page, verifies both modes and deletes it.
 
 ## How publishing works
 
 | Component | Responsibility |
 | --- | --- |
 | [Pages entry points](hosting/) | Forward requests via separate service bindings to the app and viewer Workers |
-| [Homepage](src/Landing.tsx) | Example gallery, template previews, AI prompts and publishing guide |
+| [Homepage](src/Landing.tsx) | Live HTML preview, template gallery, AI prompts and examples. The [guide](src/Guide.tsx) loads separately. |
 | [React editor](src/App.tsx) | CodeMirror input, file upload, preview, link controls and version history |
+| [Browser storage](src/storage.ts) | Drafts, the open page and kept keys, on the editor's origin only |
+| [Manage page](src/Manage.tsx) | Opens a published page from its key, a key file or this browser |
 | [App Worker](workers/app.ts) | Validates UTF-8 documents up to 1 MiB, issues owner keys, limits writes, schedules cleanup and authorizes edits |
-| [Viewer Worker](workers/viewer.ts) | Reads the live revision on a separate origin, checks expiry at read time, returns a trusted viewer shell and receives reports |
+| [Viewer Worker](workers/viewer.ts) | Reads the live revision on a separate origin, checks expiry at read time, returns a trusted viewer shell and receives reports. Browsers get a designed page for ended and unknown links, and other clients get plain text. |
 | [Static rendering](src/Frame.tsx) | Sanitized, scriptless sandbox. For supported links only, the parent uses same-origin DOM access to handle clicks on placeholders. Actual addresses stay in the shell. |
 | [Interactive rendering](src/Interactive.tsx) | The shell sends one snapshot to an [opaque sandbox](workers/sandbox.ts) and receives link requests on its private MessageChannel. The frame never receives same-origin access or popup permissions. |
 | [Outbound links](src/Outbound.tsx) | The trusted shell checks recent user activation and validates destinations. Only editor previews ask for confirmation. |
@@ -76,7 +90,7 @@ API clients may add `slug` to the publish query and send `X-Page-Details` on pub
 
 ## Public addresses
 
-The [editor](https://tagmoth-app.pages.dev/editor) and [published pages](https://tagmoth.pages.dev/) run on separate origins. Their [Pages Functions](https://developers.cloudflare.com/pages/functions/bindings/#service-bindings) forward requests to the existing Workers using [advanced mode](https://developers.cloudflare.com/pages/functions/advanced-mode/). The original Worker addresses still work. Recent links saved locally stay on the browser origin where they were saved. The same private keys work on both editor addresses.
+The [editor](https://tagmoth-app.pages.dev/editor) and [published pages](https://tagmoth.pages.dev/) run on separate origins. Their [Pages Functions](https://developers.cloudflare.com/pages/functions/bindings/#service-bindings) forward requests to the existing Workers using [advanced mode](https://developers.cloudflare.com/pages/functions/advanced-mode/). The original Worker addresses still work. Drafts and pages kept in a browser stay on the origin where they were saved. The same private keys work on both editor addresses.
 
 The two Pages projects were created once with Wrangler. Regular deployments only update the Workers. To reproduce the setup, first deploy the Workers, select two available Pages names and update the corresponding `hosting/*/wrangler.jsonc` files. Run `npx wrangler pages project create <name> --production-branch main` for each. From each of `hosting/app` and `hosting/viewer` run `npx wrangler pages deploy --branch main` at setup and when those bindings or the forwarding code change. Use a credential with Pages edit access for these steps. For this deployment set `APP_ORIGIN=https://tagmoth-app.pages.dev` and `VIEWER_ORIGIN=https://tagmoth.pages.dev` when running `scripts/release.mjs`. Update the workflow URLs for other deployments. Omitting both variables locally selects the Workers addresses.
 
