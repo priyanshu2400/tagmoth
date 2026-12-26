@@ -35,6 +35,7 @@ export function shareHead(shell: string, details: ShareDetails, url: string) {
     <meta name="twitter:description" content="${description}">
     <meta name="robots" content="noindex">
     <link rel="icon" href="/page.svg">`
-  return shell.replace(/<link rel="icon"[^>]*>/, '').replace(/<meta name="description"[^>]*>/, '')
+  // Theme choices belong to the editor's origin. Skip that request here.
+  return shell.replace(/<script src="\/theme\.js"><\/script>/, '').replace(/<link rel="icon"[^>]*>/, '').replace(/<meta name="description"[^>]*>/, '')
     .replace(/<title>[^<]*<\/title>/, () => tags)
 }
